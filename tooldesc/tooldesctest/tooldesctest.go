@@ -5,16 +5,16 @@
 // With mcp-go:
 //
 //	func TestToolsDocIsCurrent(t *testing.T) {
-//		page, err := mcpgo.RenderServerDoc(newServer(), "# The tools")
+//		page, err := tooldescmcpgo.RenderServerDoc(newServer(), "# The tools")
 //		require.NoError(t, err)
-//		tooldesctest.AssertFile(t, "../../docs/tools.md", page)
+//		tooldesctest.AssertDocFile(t, "../../docs/tools.md", page)
 //	}
 //
 // With the official Go SDK, render the tools the server registers:
 //
-//	page, err := gosdk.RenderDoc(tools, "# The tools")
+//	page, err := tooldescgosdk.RenderDoc(tools, "# The tools")
 //	require.NoError(t, err)
-//	tooldesctest.AssertFile(t, "../../docs/tools.md", page)
+//	tooldesctest.AssertDocFile(t, "../../docs/tools.md", page)
 //
 // Run the test with TOOLS_DOC_UPDATE=1 to write the page.
 package tooldesctest
@@ -40,7 +40,7 @@ const UpdateEnv = "TOOLS_DOC_UPDATE"
 // AssertServerDoc is [AssertDoc] over the tools registered on s with AddTool
 // or AddTools.
 //
-// Deprecated: Use [AssertFile] with
+// Deprecated: Use [AssertDocFile] with
 // [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderServerDoc].
 func AssertServerDoc(t testing.TB, s *server.MCPServer, header, path string) {
 	t.Helper()
@@ -52,7 +52,7 @@ func AssertServerDoc(t testing.TB, s *server.MCPServer, header, path string) {
 // [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc] renders for
 // tools and header. With [UpdateEnv] set it writes the page first.
 //
-// Deprecated: Use [AssertFile] with
+// Deprecated: Use [AssertDocFile] with
 // [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc].
 func AssertDoc(t testing.TB, tools []mcp.Tool, header, path string) {
 	t.Helper()
@@ -66,15 +66,16 @@ func assertRendered(t testing.TB, path, page string, err error) {
 		t.Fatalf("render %s: %v", path, err)
 		return
 	}
-	AssertFile(t, path, page)
+	AssertDocFile(t, path, page)
 }
 
-// AssertFile fails t unless the file at path holds want, and names the first
-// line that differs. With [UpdateEnv] set it writes want to path first.
-func AssertFile(t testing.TB, path, want string) {
+// AssertDocFile fails t unless the file at path holds the rendered page, and
+// names the first line that differs. With [UpdateEnv] set it writes the page
+// to path first.
+func AssertDocFile(t testing.TB, path, rendered string) {
 	t.Helper()
 	if os.Getenv(UpdateEnv) != "" {
-		if err := os.WriteFile(path, []byte(want), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(rendered), 0o600); err != nil {
 			t.Fatalf("write %s: %v", path, err)
 			return
 		}
@@ -88,8 +89,8 @@ func AssertFile(t testing.TB, path, want string) {
 		t.Fatalf("read %s: %v", path, err)
 		return
 	}
-	if string(got) != want {
-		t.Errorf("%s is out of date at line %d: run the test with %s=1 to rewrite it", path, firstDiff(string(got), want), UpdateEnv)
+	if string(got) != rendered {
+		t.Errorf("%s is out of date at line %d: run the test with %s=1 to rewrite it", path, firstDiff(string(got), rendered), UpdateEnv)
 	}
 }
 

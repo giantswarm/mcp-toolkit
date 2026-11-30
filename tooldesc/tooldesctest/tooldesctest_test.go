@@ -83,14 +83,14 @@ func TestAssertFile_WritesThenPasses(t *testing.T) {
 			require.NoError(t, err)
 			path := filepath.Join(t.TempDir(), "tools.md")
 			t.Setenv(tooldesctest.UpdateEnv, "1")
-			tooldesctest.AssertFile(t, path, page)
+			tooldesctest.AssertDocFile(t, path, page)
 			got, err := os.ReadFile(filepath.Clean(path))
 			require.NoError(t, err)
 			require.Equal(t, page, string(got))
 
 			t.Setenv(tooldesctest.UpdateEnv, "")
 			r := &recorder{TB: t}
-			tooldesctest.AssertFile(r, path, page)
+			tooldesctest.AssertDocFile(r, path, page)
 			require.Empty(t, r.errors)
 			require.Empty(t, r.fatals)
 		})
@@ -101,7 +101,7 @@ func TestAssertFile_StaleFileNamesTheLineAndTheSwitch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tools.md")
 	require.NoError(t, os.WriteFile(path, []byte("a\nb\nc\n"), 0o600))
 	r := &recorder{TB: t}
-	tooldesctest.AssertFile(r, path, "a\nb\nd\n")
+	tooldesctest.AssertDocFile(r, path, "a\nb\nd\n")
 	require.Empty(t, r.fatals)
 	require.Equal(t, []string{path + " is out of date at line 3: run the test with TOOLS_DOC_UPDATE=1 to rewrite it"}, r.errors)
 }
@@ -109,6 +109,6 @@ func TestAssertFile_StaleFileNamesTheLineAndTheSwitch(t *testing.T) {
 func TestAssertFile_MissingFileNamesTheSwitch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tools.md")
 	r := &recorder{TB: t}
-	tooldesctest.AssertFile(r, path, "a\n")
+	tooldesctest.AssertDocFile(r, path, "a\n")
 	require.Equal(t, []string{path + " does not exist: run the test with TOOLS_DOC_UPDATE=1 to write it"}, r.fatals)
 }

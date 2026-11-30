@@ -8,11 +8,8 @@ import (
 	brandasset "github.com/giantswarm/mcp-toolkit/internal/brand"
 )
 
-// MIMEType is the media type of the icons this package's data URIs carry.
-const MIMEType = brandasset.MIMEType
-
-// DataURI returns svg as a base64 data URI with [MIMEType], the src of an
-// MCP icon in either SDK. Keep the markup free of scripts and external
+// DataURI returns svg as a base64 data URI of type image/svg+xml, the src of
+// an MCP icon in either SDK. Keep the markup free of scripts and external
 // references; muster drops what it does not allow.
 func DataURI(svg []byte) string { return brandasset.DataURI(svg) }
 
