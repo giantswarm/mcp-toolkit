@@ -104,3 +104,20 @@ func TestDocumentDescribesTheOperations(t *testing.T) {
 	require.Contains(t, text, "Who to greet.")
 	require.Contains(t, text, "application/problem+json")
 }
+
+func TestErrorsNeverRepeatRequestValues(t *testing.T) {
+	mux := http.NewServeMux()
+	newAPI(mux)
+	for name, body := range map[string]string{
+		"unexpected member": `{"name":"alice","secret":"SENTINEL-VALUE"}`,
+		"wrong type":        `{"name":"SENTINEL-VALUE","extra":{"nested":"SENTINEL-VALUE"}}`,
+		"missing member":    `{"other":"SENTINEL-VALUE"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := serve(t, mux, http.MethodPost, "/v1/greetings", body)
+			require.Equal(t, http.StatusUnprocessableEntity, response.Code, response.Body.String())
+			require.NotContains(t, response.Body.String(), "SENTINEL-VALUE")
+			require.Contains(t, response.Body.String(), `"location"`)
+		})
+	}
+}
