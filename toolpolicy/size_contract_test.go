@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
-	gosdkPolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
-	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
+	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 type resultAdapter func(*testing.T, toolpolicy.Options, string) callResult

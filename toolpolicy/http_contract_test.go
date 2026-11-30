@@ -13,8 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	gosdkPolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
 )
 
 func TestNativePolicyOverStatelessHTTP(t *testing.T) {

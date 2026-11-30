@@ -17,9 +17,9 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	gosdkPolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
-	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
+	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 type callResult struct {

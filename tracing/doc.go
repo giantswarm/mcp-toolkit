@@ -30,4 +30,6 @@
 //	    valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
 //	  - name: OTEL_RESOURCE_ATTRIBUTES
 //	    value: "k8s.pod.name=$(POD_NAME),k8s.namespace.name=$(POD_NAMESPACE),k8s.node.name=$(NODE_NAME)"
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/tracing.
 package tracing

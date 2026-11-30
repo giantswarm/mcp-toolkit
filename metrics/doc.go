@@ -52,4 +52,6 @@
 // Prometheus exporter writes exemplars in the exposition format
 // (Prometheus 2.26+, Mimir 2.6+) so Grafana's "click latency bucket →
 // jump to trace" pivot works out of the box.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/metrics.
 package metrics

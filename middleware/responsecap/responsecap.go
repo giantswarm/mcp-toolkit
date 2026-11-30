@@ -12,7 +12,7 @@ import (
 // DefaultLimit fits typical structured tool responses while tripping
 // pathologically broad queries before they flood the LLM context.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:
@@ -21,7 +21,7 @@ const DefaultLimit = 128 * 1024
 
 // ErrCode is the value of the "error" field in the rejection payload.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:
@@ -34,7 +34,7 @@ const ErrCode = "response_too_large"
 // mcp-go invokes tool handlers concurrently and the middleware does
 // not serialize calls to these callbacks.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:
@@ -78,7 +78,7 @@ type Options struct {
 //	  "hint":    "narrow the query: tighten filters, …"
 //	}
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:
@@ -95,7 +95,7 @@ type Error struct {
 // TextContent in tool results with a typed response_too_large error and
 // sets IsError. Non-text content is left untouched.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:

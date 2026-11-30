@@ -11,7 +11,7 @@
 // upstream cancellation flows) are not masqueraded as toolkit
 // timeouts.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
 // sets the deadline.
 package timeout

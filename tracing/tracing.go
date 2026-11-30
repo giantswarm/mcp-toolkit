@@ -70,6 +70,8 @@ func WithResourceOptions(opts ...resource.Option) Option {
 // If no OTLP endpoint and no OTEL_TRACES_EXPORTER are set, Init still
 // installs the propagator (so inbound traceparent headers propagate)
 // and returns a no-op Shutdown.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/tracing.Init.
 func Init(ctx context.Context, opts ...Option) (Shutdown, error) {
 	c := config{}
 	for _, opt := range opts {

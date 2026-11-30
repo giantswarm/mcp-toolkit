@@ -16,7 +16,7 @@
 // expose a per-tool Bypass argument or split the tool into narrower
 // variants whose results fit the limit.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose
 // MaxResultBytes bounds the complete result. Zero MaxResultBytes disables that
 // limit, while this package applies [DefaultLimit] (128 KiB) when Limit is zero:
