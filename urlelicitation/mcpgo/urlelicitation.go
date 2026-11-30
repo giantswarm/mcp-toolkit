@@ -15,13 +15,13 @@
 //     a resource_link from 2025-06-18.
 //
 // [Elicitor.Result] reads a 2026-07-28 retry. requestState is sealed by a
-// [Sealer], bound to the validated caller, to the originating request
-// (method, tool name and arguments) and to a TTL, so a caller cannot change
-// it or present it for another person or request. Within the TTL the same
-// person can present it again on the same request; a tool that must act at
-// most once enforces that itself. The Sealer decides what of the caller it
-// binds: mcp-oauth's requeststate.Sealer implements Sealer[*providers.UserInfo]
-// and binds the issuer, subject, OAuth client and current actor:
+// [urlelicitation.Sealer], bound to the validated caller, to the originating
+// request (method, tool name and arguments) and to a TTL, so a caller cannot
+// change it or present it for another person or request. Within the TTL the
+// same person can present it again on the same request; a tool that must act
+// at most once enforces that itself. The Sealer decides what of the caller it
+// binds: mcp-oauth's requeststate.Sealer binds the issuer, subject, OAuth
+// client and current actor:
 //
 //	sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
 //	...
@@ -61,118 +61,48 @@ package mcpgo
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
-	"net/url"
-	"reflect"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+
+	core "github.com/giantswarm/mcp-toolkit/internal/urlelicitation"
+	"github.com/giantswarm/mcp-toolkit/urlelicitation"
 )
-
-// Sealer seals state for a validated user of type U and an originating
-// request, and opens it again for the same user and request.
-type Sealer[U any] interface {
-	Seal(user U, request string, payload []byte, ttl time.Duration) (string, error)
-	Open(user U, request, sealed string) ([]byte, error)
-}
-
-// URLParams is one URL the caller is asked to open: the specification's
-// ElicitRequestURLParams and the inputRequests key it is sent under.
-type URLParams struct {
-	// Key names the request in inputRequests.
-	Key string
-	// Message tells the person why the interaction is needed, naming the
-	// server that asks.
-	Message string
-	// URL is the https URL to open. It must not be pre-authenticated.
-	URL string
-}
-
-var (
-	// ErrInvalidRequestState is a requestState that fails verification: not
-	// sealed by this server, changed, or issued to another person or request.
-	ErrInvalidRequestState = errors.New("urlelicitation: invalid requestState")
-	// ErrInvalidResponse is an input response that is not an elicitation
-	// result with a known action.
-	ErrInvalidResponse = errors.New("urlelicitation: invalid input response")
-)
-
-// DefaultTTL is how long a caller has to answer.
-const DefaultTTL = 15 * time.Minute
 
 // Elicitor asks callers, validated users of type U, to open URLs and reads
 // their results.
 type Elicitor[U any] struct {
-	sealer Sealer[U]
-	config
-}
-
-type config struct {
-	ttl     time.Duration
-	expired func(error) bool
-	log     *slog.Logger
+	core *core.Elicitor[U]
 }
 
 // Option configures an [Elicitor].
-type Option func(*config)
+type Option = core.Option
 
 // WithTTL sets how long a caller has to answer. A nonpositive ttl keeps
-// [DefaultTTL].
-func WithTTL(ttl time.Duration) Option {
-	return func(c *config) {
-		if ttl > 0 {
-			c.ttl = ttl
-		}
-	}
-}
+// [urlelicitation.DefaultTTL].
+func WithTTL(ttl time.Duration) Option { return core.WithTTL(ttl) }
 
-// WithExpired tells which [Sealer.Open] errors mean the state lapsed. A retry
-// with lapsed state is read as a first call, so the tool elicits again;
-// without this option it is rejected as [ErrInvalidRequestState].
-// A nil predicate is rejected by New.
-func WithExpired(expired func(error) bool) Option {
-	return func(c *config) { c.expired = expired }
-}
+// WithExpired tells which errors of the sealer's Open mean the state lapsed.
+// A retry with lapsed state is read as a first call, so the tool elicits
+// again; without this option it is rejected as
+// [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
+// New.
+func WithExpired(expired func(error) bool) Option { return core.WithExpired(expired) }
 
 // WithLogger sets the logger [RelayMiddleware] reports failed relays to. The
 // default is [slog.Default]. A nil logger is rejected by New.
-func WithLogger(log *slog.Logger) Option {
-	return func(c *config) { c.log = log }
-}
+func WithLogger(log *slog.Logger) Option { return core.WithLogger(log) }
 
 // New returns an Elicitor that seals with sealer.
-func New[U any](sealer Sealer[U], opts ...Option) (*Elicitor[U], error) {
-	if isNil(sealer) {
-		return nil, errors.New("urlelicitation: a sealer is required")
+func New[U any](sealer urlelicitation.Sealer[U], opts ...Option) (*Elicitor[U], error) {
+	c, err := core.New(sealer, opts...)
+	if err != nil {
+		return nil, err
 	}
-	never := func(error) bool { return false }
-	e := &Elicitor[U]{sealer: sealer, config: config{ttl: DefaultTTL, expired: never, log: slog.Default()}}
-	for _, opt := range opts {
-		if opt == nil {
-			return nil, errors.New("urlelicitation: an option must not be nil")
-		}
-		opt(&e.config)
-	}
-	if e.expired == nil {
-		return nil, errors.New("urlelicitation: the expired predicate must not be nil")
-	}
-	if e.log == nil {
-		return nil, errors.New("urlelicitation: the logger must not be nil")
-	}
-	return e, nil
-}
-
-// sealedState is what requestState carries: the inputRequests key the
-// result comes back under and the tool's own state.
-type sealedState struct {
-	Key   string `json:"k"`
-	State []byte `json:"s,omitempty"`
+	return &Elicitor[U]{core: c}, nil
 }
 
 // Elicit answers the call with p, carrying state back on a 2026-07-28 retry.
@@ -180,15 +110,15 @@ type sealedState struct {
 // error is meant to be returned by the tool handler as is. The tool must
 // authenticate who before calling Elicit; earlier revisions and callers
 // without URL mode support do not invoke the sealer.
-func (e *Elicitor[U]) Elicit(ctx context.Context, req mcp.CallToolRequest, who U, p URLParams, state []byte) (*mcp.CallToolResult, error) {
-	if p.Key == relayKey {
-		return nil, fmt.Errorf("urlelicitation: the key %q is reserved for relayed elicitations", relayKey)
+func (e *Elicitor[U]) Elicit(ctx context.Context, req mcp.CallToolRequest, who U, p urlelicitation.URLParams, state []byte) (*mcp.CallToolResult, error) {
+	if err := core.ReservedKey(p); err != nil {
+		return nil, err
 	}
 	return e.elicit(ctx, req, who, p, state)
 }
 
-func (e *Elicitor[U]) elicit(ctx context.Context, req mcp.CallToolRequest, who U, p URLParams, state []byte) (*mcp.CallToolResult, error) {
-	if err := validParams(p); err != nil {
+func (e *Elicitor[U]) elicit(ctx context.Context, req mcp.CallToolRequest, who U, p urlelicitation.URLParams, state []byte) (*mcp.CallToolResult, error) {
+	if err := core.ValidateParams(p); err != nil {
 		return nil, err
 	}
 	if !SupportsURL(ctx) {
@@ -203,13 +133,9 @@ func (e *Elicitor[U]) elicit(ctx context.Context, req mcp.CallToolRequest, who U
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(sealedState{Key: p.Key, State: state})
+	sealed, err := e.core.Seal(who, request, p.Key, state)
 	if err != nil {
-		return nil, fmt.Errorf("urlelicitation: requestState: %w", err)
-	}
-	sealed, err := e.sealer.Seal(who, request, payload, e.ttl)
-	if err != nil {
-		return nil, fmt.Errorf("urlelicitation: seal requestState: %w", err)
+		return nil, err
 	}
 	return server.NewInputRequestBuilder(sealed).Elicit(p.Key, params).ToolResult(), nil
 }
@@ -233,6 +159,11 @@ type Result struct {
 // specification answers by eliciting again. A returned error is meant to be
 // returned by the tool handler as is; it is an invalid params error.
 func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U) (*Result, error) {
+	res, err := e.result(req, who)
+	return res, protocolError(err)
+}
+
+func (e *Elicitor[U]) result(req mcp.CallToolRequest, who U) (*Result, error) {
 	if req.Params.RequestState == "" {
 		return nil, nil
 	}
@@ -240,30 +171,22 @@ func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U
 	if err != nil {
 		return nil, err
 	}
-	payload, err := e.sealer.Open(who, request, req.Params.RequestState)
-	if err != nil {
-		if e.expired(err) {
-			return nil, nil
-		}
-		return nil, invalidParams(fmt.Errorf("%w: %w", ErrInvalidRequestState, err))
+	opened, err := e.core.Open(who, request, req.Params.RequestState)
+	if err != nil || opened == nil {
+		return nil, err
 	}
-	var state sealedState
-	if err := json.Unmarshal(payload, &state); err != nil || state.Key == "" {
-		return nil, invalidParams(ErrInvalidRequestState)
-	}
-	response, ok := req.Params.InputResponses[state.Key]
+	response, ok := req.Params.InputResponses[opened.Key]
 	if !ok {
 		return nil, nil
 	}
 	if response.DecodeFor(mcp.MethodElicitationCreate) != nil || response.Elicitation == nil {
-		return nil, invalidParams(fmt.Errorf("%w: %q is not an elicitation result", ErrInvalidResponse, state.Key))
+		return nil, core.NotAnElicitationResult(opened.Key)
 	}
-	switch action := response.Elicitation.Action; action {
-	case mcp.ElicitationResponseActionAccept, mcp.ElicitationResponseActionDecline, mcp.ElicitationResponseActionCancel:
-		return &Result{Key: state.Key, Action: action, State: state.State}, nil
-	default:
-		return nil, invalidParams(fmt.Errorf("%w: action %q", ErrInvalidResponse, action))
+	action := response.Elicitation.Action
+	if err := core.CheckAction(string(action)); err != nil {
+		return nil, err
 	}
+	return &Result{Key: opened.Key, Action: action, State: opened.State}, nil
 }
 
 // SupportsURL reports whether the caller declared URL mode elicitation: in
@@ -279,8 +202,8 @@ func SupportsURL(ctx context.Context) bool {
 	return capabilities != nil && capabilities.Elicitation != nil && capabilities.Elicitation.URL != nil
 }
 
-func fallback(ctx context.Context, p URLParams) *mcp.CallToolResult {
-	res := mcp.NewToolResultError(p.Message + " Open " + p.URL + " and then retry.")
+func fallback(ctx context.Context, p urlelicitation.URLParams) *mcp.CallToolResult {
+	res := mcp.NewToolResultError(core.FallbackText(p))
 	if server.RequestProtocolVersion(ctx) >= mcp.ProtocolVersion20250618 {
 		link := mcp.NewResourceLink(p.URL, p.Key, p.Message, "")
 		link.Annotations = &mcp.Annotations{Audience: []mcp.Role{mcp.RoleUser}}
@@ -294,15 +217,11 @@ func fallback(ctx context.Context, p URLParams) *mcp.CallToolResult {
 // encoding/json orders map keys, so equal arguments bind alike. Request IDs,
 // input responses and requestState are excluded so retries bind alike.
 // This local identifier does not authenticate the caller or protect state.
-// Pass it as the request argument to [Sealer] when sealing and opening state
-// to prevent reuse with another tool or different arguments.
+// Pass it as the request argument to [urlelicitation.Sealer] when sealing
+// and opening state to prevent reuse with another tool or different
+// arguments.
 func RequestBinding(req mcp.CallToolRequest) (string, error) {
-	args, err := json.Marshal(req.Params.Arguments)
-	if err != nil {
-		return "", fmt.Errorf("urlelicitation: arguments: %w", err)
-	}
-	digest := sha256.Sum256(args)
-	return string(mcp.MethodToolsCall) + "\x00" + req.Params.Name + "\x00" + hex.EncodeToString(digest[:]), nil
+	return core.Binding(req.Params.Name, req.Params.Arguments)
 }
 
 type invalidParamsError struct{ err error }
@@ -317,39 +236,11 @@ func (e invalidParamsError) JSONRPCError() mcp.JSONRPCError {
 	}
 }
 
-// invalidParams marks err for mcp-go to report as -32602 rather than an
-// internal error.
-func invalidParams(err error) error {
-	return server.NewHandlerError(invalidParamsError{err: err})
-}
-
-// isNil reports a nil interface or an interface holding a nil pointer, map,
-// slice, channel or func.
-func isNil(v any) bool {
-	if v == nil {
-		return true
+// protocolError marks an error the caller caused for mcp-go to report as
+// -32602 rather than an internal error, and returns others as they are.
+func protocolError(err error) error {
+	if invalid, ok := errors.AsType[*core.InvalidParamsError](err); ok {
+		return server.NewHandlerError(invalidParamsError{err: invalid.Err})
 	}
-	switch rv := reflect.ValueOf(v); rv.Kind() {
-	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Chan, reflect.Func, reflect.Interface:
-		return rv.IsNil()
-	default:
-		return false
-	}
-}
-
-func validParams(p URLParams) error {
-	if p.Key == "" || p.Message == "" {
-		return errors.New("urlelicitation: an elicitation needs a key and a message")
-	}
-	return validateURL(p.URL)
-}
-
-// validateURL accepts an absolute https URL with a host and no user
-// information.
-func validateURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-		return fmt.Errorf("urlelicitation: %q is not an https URL with a host and no user information", raw)
-	}
-	return nil
+	return err
 }

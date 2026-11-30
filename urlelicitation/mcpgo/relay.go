@@ -2,23 +2,15 @@ package mcpgo
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"sync"
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+
+	core "github.com/giantswarm/mcp-toolkit/internal/urlelicitation"
+	"github.com/giantswarm/mcp-toolkit/urlelicitation"
 )
-
-// relayKey is the inputRequests key a relayed elicitation is sent under.
-const relayKey = "relayed_url"
-
-// ErrURLInputRequired is a call made with [RelayCall] that the called server
-// answered with a URL elicitation. The error text names the URL, so a caller
-// that cannot answer elicitations can open it and retry.
-var ErrURLInputRequired = errors.New("URL input required")
 
 // RelayMiddleware relays URL elicitations from servers a tool calls with
 // [RelayCall] to the tool's caller, and the caller's answers back. user
@@ -35,9 +27,9 @@ var ErrURLInputRequired = errors.New("URL input required")
 //   - When the caller declared URL mode elicitation or answers a relayed
 //     one, RelayCall declares URL mode elicitation to the called server and
 //     records the first URL elicitation it answers with. If the tool then
-//     returns an error result, or a Go error wrapping [ErrURLInputRequired],
-//     the caller gets that elicitation in its place. Any other Go error from
-//     the tool is returned as is.
+//     returns an error result, or a Go error wrapping
+//     [urlelicitation.ErrURLInputRequired], the caller gets that elicitation
+//     in its place. Any other Go error from the tool is returned as is.
 //
 // Retries of the tool's own elicitations pass through to the tool. A tool
 // with effects calls [PendingInput] before them, so that a retry does not repeat
@@ -52,59 +44,42 @@ func RelayMiddleware[U any](e *Elicitor[U], user func(context.Context) (U, bool)
 				return refuseState(ctx, req, next, "URL elicitation is disabled")
 			}
 			who, ok := user(ctx)
-			if !ok || isNil(who) {
+			if !ok || core.IsNil(who) {
 				return refuseState(ctx, req, next, "no validated caller")
 			}
-			return e.serve(ctx, req, who, next)
+			res, err := e.serve(ctx, req, who, next)
+			return res, protocolError(err)
 		}
 	}
 }
 
 func refuseState(ctx context.Context, req mcp.CallToolRequest, next server.ToolHandlerFunc, reason string) (*mcp.CallToolResult, error) {
 	if req.Params.RequestState != "" {
-		return nil, invalidParams(fmt.Errorf("%w: %s", ErrInvalidRequestState, reason))
+		return nil, protocolError(core.RefusedState(reason))
 	}
 	return next(ctx, req)
 }
 
 func (e *Elicitor[U]) serve(ctx context.Context, req mcp.CallToolRequest, who U, next server.ToolHandlerFunc) (*mcp.CallToolResult, error) {
-	answer, err := e.Result(ctx, req, who)
+	answer, err := e.result(req, who)
 	if err != nil {
 		return nil, err
 	}
-	var retry *relayRetry
-	if answer != nil && answer.Key == relayKey {
-		if retry, err = answer.relayRetry(); err != nil {
-			return nil, err
-		}
-		if retry.action != mcp.ElicitationResponseActionAccept {
-			return mcp.NewToolResultError(fmt.Sprintf("%s did not run: the URL interaction a called server requested was answered with %s.", req.Params.Name, retry.action)), nil
-		}
+	s := core.Server[*mcp.CallToolResult]{
+		Tool:        req.Params.Name,
+		SupportsURL: SupportsURL(ctx),
+		Next:        func(ctx context.Context) (*mcp.CallToolResult, error) { return next(ctx, req) },
+		IsError:     func(res *mcp.CallToolResult) bool { return res != nil && res.IsError },
+		ToolError:   func(message string) *mcp.CallToolResult { return mcp.NewToolResultError(message) },
+		Elicit: func(p urlelicitation.URLParams, state []byte) (*mcp.CallToolResult, error) {
+			return e.elicit(ctx, req, who, p, state)
+		},
+		URLElicitationRequired: func(err error) bool { return errors.As(err, new(mcp.URLElicitationRequiredError)) },
 	}
-	if retry == nil && !SupportsURL(ctx) {
-		return next(ctx, req)
+	if answer != nil {
+		s.Answer = &core.Answer{Key: answer.Key, Action: string(answer.Action), State: answer.State}
 	}
-	r := &relay{retry: retry}
-	res, err := next(context.WithValue(ctx, relayContextKey{}, r), req)
-	p := r.pending()
-	if p == nil || !needsRelay(res, err) {
-		return res, err
-	}
-	relayed, err := e.relay(ctx, req, who, p.target, p.relayed)
-	if err != nil && !errors.As(err, new(mcp.URLElicitationRequiredError)) {
-		e.log.WarnContext(ctx, "URL elicitation relay failed", "tool", req.Params.Name, "error", err)
-		return nil, err
-	}
-	return relayed, err
-}
-
-// needsRelay reports whether the tool gave up on a call that needs input: it
-// returned an error result, or a Go error wrapping [ErrURLInputRequired].
-func needsRelay(res *mcp.CallToolResult, err error) bool {
-	if err != nil {
-		return errors.Is(err, ErrURLInputRequired)
-	}
-	return res != nil && res.IsError
+	return core.Serve(ctx, e.core, s)
 }
 
 // RelayCall makes a tools/call to another server with call, such as an mcp-go
@@ -112,167 +87,49 @@ func needsRelay(res *mcp.CallToolResult, err error) bool {
 // to the called server, sends the caller's answer on the retry of the call
 // that asked, and records a URL elicitation the called server answers with.
 // A result that needs input is returned as an error wrapping
-// [ErrURLInputRequired]; others are returned as call returns them.
+// [urlelicitation.ErrURLInputRequired]; others are returned as call returns them.
 func RelayCall(ctx context.Context, req mcp.CallToolRequest, call func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, error) {
-	r, _ := ctx.Value(relayContextKey{}).(*relay)
-	var target string
-	if r != nil {
-		var err error
-		if target, err = RequestBinding(req); err != nil {
-			return nil, err
-		}
-		ctx = client.WithRequestClientCapabilities(ctx, urlCapability)
-		if params, ok := r.answer(target); ok {
-			req.Params.MultiRoundTripParams = params
-		}
-	}
-	res, err := call(ctx, req)
-	if err != nil || res == nil || !res.NeedsInput() {
-		return res, err
-	}
-	relayed, err := fromInputRequired(res)
-	if err != nil {
-		return nil, err
-	}
-	if r != nil {
-		r.record(target, relayed)
-	}
-	return nil, fmt.Errorf("%w: %s Open %s and then retry", ErrURLInputRequired, relayed.message, relayed.url)
+	return core.Call(ctx, core.Client[*mcp.CallToolResult]{
+		Target: func() (string, error) { return RequestBinding(req) },
+		Call: func(ctx context.Context, relayed bool, retry *core.Retry) (*mcp.CallToolResult, error) {
+			if relayed {
+				ctx = client.WithRequestClientCapabilities(ctx, urlCapability)
+			}
+			if retry != nil {
+				req.Params.MultiRoundTripParams = mcp.MultiRoundTripParams{
+					InputResponses: mcp.InputResponses{retry.Key: mcp.NewElicitationInputResponse(mcp.ElicitationResult{
+						ElicitationResponse: mcp.ElicitationResponse{Action: mcp.ElicitationResponseAction(retry.Action)},
+					})},
+					RequestState: retry.RequestState,
+				}
+			}
+			return call(ctx, req)
+		},
+		Relayed: fromInputRequired,
+	})
 }
 
-// PendingInput returns an error wrapping [ErrURLInputRequired] when a call
-// made with [RelayCall] on ctx recorded a URL elicitation for the caller, and nil
-// otherwise. A tool calls it before effects, so the caller completes the URL
-// interaction first.
-func PendingInput(ctx context.Context) error {
-	r, _ := ctx.Value(relayContextKey{}).(*relay)
-	if r == nil {
-		return nil
-	}
-	p := r.pending()
-	if p == nil {
-		return nil
-	}
-	return fmt.Errorf("%w; nothing was changed, complete the URL interaction before retrying: %s Open %s", ErrURLInputRequired, p.relayed.message, p.relayed.url)
-}
+// PendingInput returns an error wrapping [urlelicitation.ErrURLInputRequired]
+// when a call made with [RelayCall] on ctx recorded a URL elicitation for the
+// caller, and nil otherwise. A tool calls it before effects, so the caller
+// completes the URL interaction first.
+func PendingInput(ctx context.Context) error { return core.PendingInput(ctx) }
 
 // urlCapability is what RelayCall declares to the called server under
 // RelayMiddleware.
 var urlCapability = mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapability{URL: &struct{}{}}}
 
-type relayContextKey struct{}
-
-// relay records the first URL elicitation of one tool invocation and sends
-// the caller's answer only to the call that asked, once.
-type relay struct {
-	mu       sync.Mutex
-	retry    *relayRetry
-	answered bool
-	first    *pendingElicitation
-}
-
-type pendingElicitation struct {
-	target  string
-	relayed *relayed
-}
-
-func (r *relay) pending() *pendingElicitation {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.first
-}
-
-func (r *relay) answer(target string) (mcp.MultiRoundTripParams, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.retry == nil || r.answered || r.retry.target != target {
-		return mcp.MultiRoundTripParams{}, false
-	}
-	r.answered = true
-	return r.retry.params, true
-}
-
-func (r *relay) record(target string, e *relayed) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.first == nil {
-		r.first = &pendingElicitation{target: target, relayed: e}
-	}
-}
-
-// relayed is a URL elicitation a called server sent, and what that server
-// needs back on the retry.
-type relayed struct {
-	key          string
-	message      string
-	url          string
-	requestState string
-}
-
 // fromInputRequired reads the URL elicitation of a tools/call result that
-// needs input. It returns an error for one that asks for anything but
-// exactly one URL elicitation with an https URL.
-func fromInputRequired(res *mcp.CallToolResult) (*relayed, error) {
-	if len(res.InputRequests) != 1 {
-		return nil, fmt.Errorf("urlelicitation: the called server asks for %d inputs, want one URL elicitation", len(res.InputRequests))
+// needs input, and returns nil for a result that does not.
+func fromInputRequired(res *mcp.CallToolResult) (*core.Relayed, error) {
+	if res == nil || !res.NeedsInput() {
+		return nil, nil
 	}
-	var key string
-	var input mcp.InputRequest
-	for k, in := range res.InputRequests {
-		key, input = k, in
-	}
-	e := input.Elicitation
-	if input.Method != mcp.MethodElicitationCreate || e == nil || e.Mode != mcp.ElicitationModeURL {
-		return nil, fmt.Errorf("urlelicitation: the called server asks for %s, want a URL elicitation", input.Method)
-	}
-	if err := validateURL(e.URL); err != nil {
-		return nil, err
-	}
-	return &relayed{key: key, message: e.Message, url: e.URL, requestState: res.RequestState}, nil
-}
-
-type relayState struct {
-	Target       string `json:"t"`
-	Key          string `json:"k"`
-	RequestState string `json:"s,omitempty"`
-}
-
-// relay asks the tool's caller to open r's URL. target names the called
-// server's call, so the retry goes back to it; the state carrying it and r's
-// requestState is sealed for the caller and this request. Relay only
-// third-party sign-ins: a called server's sign-in to itself is MCP
-// authorization, not URL elicitation.
-func (e *Elicitor[U]) relay(ctx context.Context, req mcp.CallToolRequest, who U, target string, r *relayed) (*mcp.CallToolResult, error) {
-	state, err := json.Marshal(relayState{Target: target, Key: r.key, RequestState: r.requestState})
-	if err != nil {
-		return nil, fmt.Errorf("urlelicitation: relay state: %w", err)
-	}
-	return e.elicit(ctx, req, who, URLParams{Key: relayKey, Message: r.message, URL: r.url}, state)
-}
-
-// relayRetry is the caller's answer to a relayed elicitation, as the called
-// server expects it on the retry.
-type relayRetry struct {
-	target string
-	action mcp.ElicitationResponseAction
-	params mcp.MultiRoundTripParams
-}
-
-// relayRetry turns the result of a relayed elicitation into the retry of the
-// called server's call.
-func (r *Result) relayRetry() (*relayRetry, error) {
-	var state relayState
-	if err := json.Unmarshal(r.State, &state); err != nil || state.Target == "" || state.Key == "" {
-		return nil, invalidParams(fmt.Errorf("%w: relay state", ErrInvalidRequestState))
-	}
-	return &relayRetry{
-		target: state.Target,
-		action: r.Action,
-		params: mcp.MultiRoundTripParams{
-			InputResponses: mcp.InputResponses{state.Key: mcp.NewElicitationInputResponse(mcp.ElicitationResult{
-				ElicitationResponse: mcp.ElicitationResponse{Action: r.Action},
-			})},
-			RequestState: state.RequestState,
-		},
-	}, nil
+	return core.ReadRelayed(res.InputRequests, func(in mcp.InputRequest) core.Input {
+		e := in.Elicitation
+		if in.Method != mcp.MethodElicitationCreate || e == nil || e.Mode != mcp.ElicitationModeURL {
+			return core.Input{Kind: string(in.Method)}
+		}
+		return core.Input{Kind: string(in.Method), URL: true, Message: e.Message, Link: e.URL}
+	}, res.RequestState)
 }

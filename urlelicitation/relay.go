@@ -10,13 +10,17 @@ import (
 
 // RelayKey is the inputRequests key a relayed elicitation is sent under.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayMiddleware from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo, which reserves the
+// key itself.
 const RelayKey = "relayed_url"
 
 // Relayed is a URL elicitation a server the tool called sent, and what that
 // server needs back on the retry.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayCall from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo, which records the
+// elicitation for RelayMiddleware.
 type Relayed struct {
 	// Key is the called server's own inputRequests key.
 	Key string
@@ -32,7 +36,9 @@ type Relayed struct {
 // input, and an error for one that asks for anything but exactly one URL
 // elicitation with an https URL.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayCall from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo, which reads the
+// elicitation itself.
 func FromInputRequired(res *mcp.CallToolResult) (*Relayed, error) {
 	if !res.NeedsInput() {
 		return nil, nil
@@ -67,7 +73,8 @@ type relayState struct {
 // sign-ins: a called server's sign-in to itself is MCP authorization, not URL
 // elicitation.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayMiddleware from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func (e *Elicitor[U]) Relay(ctx context.Context, req mcp.CallToolRequest, who U, target string, r *Relayed) (*mcp.CallToolResult, error) {
 	state, err := json.Marshal(relayState{Target: target, Key: r.Key, RequestState: r.RequestState})
 	if err != nil {
@@ -79,7 +86,9 @@ func (e *Elicitor[U]) Relay(ctx context.Context, req mcp.CallToolRequest, who U,
 // Retry is the caller's answer to a relayed elicitation, as the called server
 // expects it on the retry.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayMiddleware and RelayCall from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo, which send the answer
+// on the retry.
 type Retry struct {
 	// Target is what Relay was given.
 	Target string
@@ -94,7 +103,9 @@ type Retry struct {
 // runs nothing and says so; on accept it retries Target with Params, and the
 // called server decides whether its flow completed.
 //
-// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
+// Deprecated: Use RelayMiddleware and RelayCall from
+// github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo, which send the answer
+// on the retry.
 func (r *Result) Retry() (*Retry, error) {
 	if r.Key != RelayKey {
 		return nil, fmt.Errorf("urlelicitation: the result under %q is not a relayed elicitation", r.Key)

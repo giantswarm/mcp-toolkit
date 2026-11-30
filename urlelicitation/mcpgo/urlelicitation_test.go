@@ -14,7 +14,8 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/require"
 
-	urlelicitation "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
+	"github.com/giantswarm/mcp-toolkit/urlelicitation"
+	"github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 )
 
 var (
@@ -126,8 +127,8 @@ func call(name string, args map[string]any) mcp.CallToolRequest {
 	return req
 }
 
-func elicitor(t *testing.T, sealer urlelicitation.Sealer[user], opts ...urlelicitation.Option) *urlelicitation.Elicitor[user] {
-	e, err := urlelicitation.New(sealer, opts...)
+func elicitor(t *testing.T, sealer urlelicitation.Sealer[user], opts ...mcpgo.Option) *mcpgo.Elicitor[user] {
+	e, err := mcpgo.New(sealer, opts...)
 	require.NoError(t, err)
 	return e
 }
@@ -171,12 +172,12 @@ func TestElicitModern(t *testing.T) {
 
 func TestElicitTTL(t *testing.T) {
 	for name, tc := range map[string]struct {
-		opts []urlelicitation.Option
+		opts []mcpgo.Option
 		want time.Duration
 	}{
 		"default":     {nil, urlelicitation.DefaultTTL},
-		"set":         {[]urlelicitation.Option{urlelicitation.WithTTL(time.Minute)}, time.Minute},
-		"nonpositive": {[]urlelicitation.Option{urlelicitation.WithTTL(-time.Minute)}, urlelicitation.DefaultTTL},
+		"set":         {[]mcpgo.Option{mcpgo.WithTTL(time.Minute)}, time.Minute},
+		"nonpositive": {[]mcpgo.Option{mcpgo.WithTTL(-time.Minute)}, urlelicitation.DefaultTTL},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sealer := &fakeSealer{}
@@ -219,7 +220,7 @@ func TestResultRejects(t *testing.T) {
 
 func TestResultAsFirstCall(t *testing.T) {
 	sealer := &fakeSealer{}
-	e := elicitor(t, sealer, urlelicitation.WithExpired(func(err error) bool { return errors.Is(err, errLapsed) }))
+	e := elicitor(t, sealer, mcpgo.WithExpired(func(err error) bool { return errors.Is(err, errLapsed) }))
 	ctx := modern(t, urlCap)
 	req := call(tool, argsA)
 	res, err := e.Elicit(ctx, req, alice, signIn, nil)
@@ -312,26 +313,26 @@ func TestElicitRefusesUnsafeURLs(t *testing.T) {
 }
 
 func TestNewInfersUserType(t *testing.T) {
-	e, err := urlelicitation.New(&fakeSealer{})
+	e, err := mcpgo.New(&fakeSealer{})
 	require.NoError(t, err)
-	require.IsType(t, &urlelicitation.Elicitor[user]{}, e)
+	require.IsType(t, &mcpgo.Elicitor[user]{}, e)
 }
 
 func TestNewRefusesNilSealer(t *testing.T) {
-	_, err := urlelicitation.New[user](nil)
+	_, err := mcpgo.New[user](nil)
 	require.Error(t, err)
-	_, err = urlelicitation.New((*fakeSealer)(nil))
+	_, err = mcpgo.New((*fakeSealer)(nil))
 	require.Error(t, err)
 }
 
 func TestNewRefusesNilOptions(t *testing.T) {
-	for name, option := range map[string]urlelicitation.Option{
+	for name, option := range map[string]mcpgo.Option{
 		"nil option":            nil,
-		"nil expired predicate": urlelicitation.WithExpired(nil),
-		"nil logger":            urlelicitation.WithLogger(nil),
+		"nil expired predicate": mcpgo.WithExpired(nil),
+		"nil logger":            mcpgo.WithLogger(nil),
 	} {
 		t.Run(name, func(t *testing.T) {
-			result, err := urlelicitation.New(&fakeSealer{}, option)
+			result, err := mcpgo.New(&fakeSealer{}, option)
 			require.Error(t, err)
 			require.Nil(t, result)
 		})
@@ -371,7 +372,7 @@ func TestResultRefusesStateItCannotOpen(t *testing.T) {
 
 func TestRequestBinding(t *testing.T) {
 	bind := func(name string, args map[string]any) string {
-		binding, err := urlelicitation.RequestBinding(call(name, args))
+		binding, err := mcpgo.RequestBinding(call(name, args))
 		require.NoError(t, err)
 		return binding
 	}
