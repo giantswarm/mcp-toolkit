@@ -1,2 +1,12 @@
 // Repo-owned Renovate overrides. Edit this file; devctl preserves it.
-{}
+{
+  packageRules: [
+    {
+      // conformance/go.mod replaces the toolkit with the repository root, so
+      // its required version is a placeholder that no release should bump.
+      matchFileNames: ['conformance/go.mod'],
+      matchPackageNames: ['github.com/giantswarm/mcp-toolkit'],
+      enabled: false,
+    },
+  ],
+}
