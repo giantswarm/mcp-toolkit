@@ -69,7 +69,7 @@ them.
 | `brand`: `Icon`, `WithIcon`, `GiantSwarmIcon`, `WithGiantSwarmIcon` | `brand/mcpgo`, same names. `brand.DataURI` and `brand.GiantSwarmDataURI` stay in `brand`. |
 | `tooldesctest.AssertDoc`, `tooldesctest.AssertServerDoc` | `tooldesctest.AssertDocFile` with the page from `tooldesc/mcpgo.RenderDoc`, `tooldesc/mcpgo.RenderServerDoc` or `tooldesc/gosdk.RenderDoc` |
 | `logging`, `metrics`, `tracing` | `telemetry/logging`, `telemetry/metrics`, `telemetry/tracing` in the `telemetry` module |
-| `urlelicitation` | `urlelicitation/mcpgo` |
+| `urlelicitation`: `Elicitor`, `New`, `Option`, `WithTTL`, `WithExpired`, `Result`, `RequestBinding`, `SupportsURL`; `FromInputRequired`, `Relayed`, `Retry`, `RelayKey` | `urlelicitation/mcpgo`: the same names; `RelayMiddleware` and `RelayCall` for the relay helpers. `urlelicitation.Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse` and `ErrURLInputRequired` stay in `urlelicitation`. |
 | `middleware/timeout`, `middleware/responsecap` | `toolpolicy/mcpgo` with `toolpolicy.Options`; set `MaxResultBytes: 128 << 10` to keep responsecap's default limit, since zero disables the limit |
 
 The root `logging`, `metrics` and `tracing` packages are frozen copies, not

@@ -1,35 +1,129 @@
 # URL elicitation
 
-The `urlelicitation` package implements MCP URL mode elicitation for mcp-go tools. It supports sensitive out-of-band interactions such as third-party authorization, API key collection and payment flows. Authorization to the MCP server itself belongs to MCP authorization, not elicitation.
+URL mode elicitation asks the person behind an MCP client to open a URL, for sensitive out-of-band interactions such as third-party authorization, API key collection and payment flows. Authorization to the MCP server itself belongs to MCP authorization, not elicitation.
 
-For MCP 2026-07-28 clients declaring URL mode support, `Elicit` returns an `InputRequiredResult` with sealed `requestState`. `Result` verifies that state before reading the response. An `accept` action means consent to open the URL; the tool must verify that the external interaction completed.
+| Package | Holds |
+|---|---|
+| `urlelicitation` | `Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse`, `ErrURLInputRequired` |
+| `urlelicitation/mcpgo` | The elicitor and the relay for mcp-go |
+| `urlelicitation/gosdk` | The elicitor and the relay for the official Go SDK |
 
-## Sealing errors
+Both SDK packages return the error values of `urlelicitation`, so `errors.Is` works the same with either SDK.
 
-For MCP 2026-07-28 callers declaring URL mode support, every `Sealer.Seal` error fails the call. With mcp-oauth's sealer, a missing user, issuer or subject returns `requeststate.ErrIncompleteIdentity`; a missing OAuth client ID returns `requeststate.ErrMissingClientID`. Either prevents the sealer from satisfying its binding requirements. A missing client ID does not by itself mean that the user is unauthenticated:
+## How a tool elicits
+
+A tool calls `Result` first. When it returns an answer, the tool acts on it. When it returns nil, the tool calls `Elicit`, which answers each caller the way its protocol revision defines:
+
+| Caller | Answer |
+|---|---|
+| 2026-07-28, declares `elicitation.url` | An input required result with the elicitation and a sealed `requestState` |
+| 2025-11-25, declares `elicitation.url` | `URLElicitationRequiredError` (-32042) with a random `elicitationId` |
+| No URL mode support | A tool error with the message and the URL, and the URL as a `resource_link` from 2025-06-18 |
+
+On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (see `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
+
+The 2025-11-25 path sends no completion notification (the specification makes it optional), so the caller retries when the person says they are done, and the retry runs as a new call. This path and the fallback do not call the sealer and keep no application state. Tools serving those callers must authenticate the caller themselves and be able to restart from their arguments and server-side state.
+
+## Sealing
+
+The `Sealer` binds `requestState` to the validated caller, to the request (method, tool name and arguments) and to a TTL, `DefaultTTL` unless `WithTTL` sets another. A caller cannot change the state or present it for another person or request. Within the TTL the same person can present it again on the same request; a tool that must act at most once enforces that itself. mcp-oauth's `requeststate.Sealer` implements `Sealer[*providers.UserInfo]` and binds the issuer, subject, OAuth client and current actor.
+
+For 2026-07-28 callers declaring URL mode support, every `Sealer.Seal` error fails the call. With mcp-oauth's sealer, a missing user, issuer or subject returns `requeststate.ErrIncompleteIdentity`; a missing OAuth client ID returns `requeststate.ErrMissingClientID`. A missing client ID does not by itself mean that the user is unauthenticated. Do not infer the client ID from an access token's resource audience.
+
+The tool must obtain the user from validated authentication context before calling `Elicit`, whatever the protocol revision or capabilities. MCP permits an omitted `requestState`; requiring a sealed continuation on the 2026-07-28 URL mode path is this package's policy. `New` rejects nil sealers, nil options, a nil expired predicate and a nil logger.
+
+## Relaying elicitations from called servers
+
+A server whose tools call other MCP servers on the caller's behalf can pass those servers' URL elicitations on to its caller. The server wraps its tools with the relay and makes each outgoing call with `RelayCall`. The relay needs:
+
+- an `Elicitor`, or nil when no requestState key is configured;
+- a function that returns the validated caller from the request context, and false when there is none. With mcp-oauth this is `handler.UserInfoFromContext`.
+
+The relay then works the same with both SDKs:
+
+- With a nil `Elicitor`, or without a validated caller, a call carrying `requestState` is refused as invalid params, and any other call runs the tool as is.
+- When the caller declared URL mode elicitation, `RelayCall` declares it to the called server and records the first URL elicitation the called server answers with. When the tool then returns an error result, or a Go error wrapping `ErrURLInputRequired`, the caller gets that elicitation in its place, sealed for the caller and the request. Any other Go error from the tool is returned as is.
+- When the caller did not declare URL mode elicitation, `RelayCall` declares nothing, and the called server answers the way it answers any client without URL mode support.
+- A retry that declines or cancels runs nothing: the caller gets a tool error saying the tool did not run.
+- A retry that accepts runs the tool again. The next `RelayCall` to the call that asked sends the answer and the called server's own `requestState`, once.
+- A tool's own elicitations, made with `Elicit`, pass through to the tool.
+- A relay that fails is logged as a warning and fails the call. A `URLElicitationRequiredError` for a 2025-11-25 caller is not a failure.
+
+`RelayCall` returns a result that needs input as an error wrapping `ErrURLInputRequired`, whose text names the URL. A tool returns an error result, or that error, after a call that needs input, so the relay passes the elicitation on. A tool that returns a successful result despite such a call keeps that result. A tool with effects calls `PendingInput` before them: it returns an error wrapping `ErrURLInputRequired` while an elicitation awaits the caller, so a retry does not repeat effects that already ran.
+
+The relay passes on only URL elicitations that called servers send as 2026-07-28 input required results.
+
+## Wiring with mcp-go
 
 ```go
-elicitor, err := urlelicitation.New(sealer,
-    urlelicitation.WithExpired(func(err error) bool {
-        return errors.Is(err, requeststate.ErrExpired)
-    }),
+elicitor, err := mcpgo.New(sealer,
+    mcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
+    mcpgo.WithLogger(log),
+)
+...
+s := server.NewMCPServer("name", "version",
+    server.WithToolHandlerMiddleware(mcpgo.RelayMiddleware(elicitor, handler.UserInfoFromContext)),
 )
 ```
 
-The tool must obtain the user from validated authentication context before calling `Elicit` or `Relay`, regardless of protocol revision or capabilities. MCP permits an omitted `requestState`; requiring a sealed continuation on the modern URL mode path is this package's policy. `New` rejects nil sealers, nil options and a nil expired predicate. `Result` never answers a `Sealer.Open` error other than an expired one as a first call; a retry whose state cannot be verified is an invalid-params error.
+The middleware can also wrap single tool handlers: `mcpgo.RelayMiddleware(elicitor, userOf)(handler)`. A tool elicits with `elicitor.Elicit(ctx, req, user, params, state)` and reads the answer with `elicitor.Result(ctx, req, user)`. `mcpgo.SupportsURL(ctx)` reports whether the caller declared URL mode elicitation.
 
-## Upgrading from v0.10 or v0.11
+Each call to another server goes through `RelayCall`, with the mcp-go client's `CallTool` or any function of the same shape:
 
-`WithSealErrorFallback`, available in v0.10.0 and v0.11.0, is removed in the next minor release. Remove it from the options passed to `New`; the constructor above is sufficient. Code using the removed option will not compile until it is removed.
+```go
+res, err := mcpgo.RelayCall(ctx, req, downstream.CallTool)
+if err != nil {
+    return nil, fmt.Errorf("look up the repository: %w", err)
+}
+```
 
-Modern URL mode calls propagate sealing errors even when application state is empty. Callers that relied on a plain URL after `ErrMissingClientID` must supply validated client identity before requesting a sealed continuation. Do not infer that client ID from an access token's resource audience.
+The client must use `client.WithManualInputRoundTrips()`, so that an input required result reaches `RelayCall` instead of the client's own handlers.
 
-## Earlier revisions and capabilities
+## Wiring with the official Go SDK
 
-Clients using MCP 2025-11-25 with URL mode support receive `URLElicitationRequiredError`. Clients without URL mode support receive the tool error containing the URL, with a `resource_link` from MCP 2025-06-18. These paths do not call the sealer or preserve application state. Tools serving them must authenticate the caller themselves and be able to restart from their arguments and server-side state.
+The SDK has no tool middleware, so the relay wraps each tool handler before `AddTool`, the same way `toolpolicy/gosdk.New` does:
+
+```go
+elicitor, err := gosdk.New(sealer,
+    gosdk.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
+    gosdk.WithLogger(log),
+)
+...
+relay := gosdk.RelayHandler(elicitor, handler.UserInfoFromContext)
+server.AddTool(tool, relay(handler))
+```
+
+`RelayHandler` wraps `mcp.ToolHandler`, the handler `Server.AddTool` takes. Tools added with the typed `mcp.AddTool` cannot be wrapped. In a typed handler, the SDK turns any error that is not a `*jsonrpc.Error` into a tool error result, so an invalid `requestState` from `Result` reaches the caller as a tool error instead of -32602.
+
+A tool elicits with `elicitor.Elicit(ctx, req, user, params, state)` and reads the answer with `elicitor.Result(ctx, req, user)`. `gosdk.SupportsURL(req)` reports whether the caller declared URL mode elicitation: in the request's `_meta` from 2026-07-28, in the initialize request before.
+
+The SDK serves 2026-07-28 over streamable HTTP only with `StreamableHTTPOptions.Stateless` set. A stateful handler serves 2025-11-25 and earlier.
+
+Each call to another server goes through `RelayCall`, with a `ClientSession`'s `CallTool` or any function of the same shape:
+
+```go
+res, err := gosdk.RelayCall(ctx, &mcp.CallToolParams{Name: "lookup", Arguments: args}, downstream.CallTool)
+if err != nil {
+    return nil, fmt.Errorf("look up the repository: %w", err)
+}
+```
+
+Under the relay, `RelayCall` declares URL mode elicitation in the request's `_meta`, in place of the capabilities the session would add, on a copy of the params it is given. The client must set `ClientOptions.MultiRoundTrip` to `&mcp.MultiRoundTripOptions{Disabled: true}`, so that an input required result reaches `RelayCall` instead of the client's own handlers.
 
 ## URL safety
 
-URLs must use HTTPS without user information. This validation does not establish that a URL is safe: the application must exclude credentials, personal information and pre-authenticated access URLs. The web flow must verify that the person completing the interaction is the person who initiated it. Never treat an elicitation response as proof of authentication or completion.
+URLs must use HTTPS without user information. This validation does not establish that a URL is safe: the application must exclude credentials, personal information and pre-authenticated access URLs. The web flow must verify that the person completing the interaction is the person who initiated it. Never treat an elicitation response as proof of authentication or completion. Relay only third-party interactions: a called server's sign-in to itself is MCP authorization, not URL elicitation.
+
+## Migrating from the root package
+
+The mcp-go identifiers of the root `urlelicitation` package are deprecated and will be removed in a later release. The SDK-neutral names stay in the root package.
+
+| Root `urlelicitation` | Replacement |
+|---|---|
+| `Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse` | Unchanged, stay in `urlelicitation` |
+| `Elicitor`, `New`, `Option`, `WithTTL`, `WithExpired`, `Result`, `RequestBinding`, `SupportsURL` | `urlelicitation/mcpgo`, same names and behaviour |
+| `FromInputRequired`, `Relayed`, `Elicitor.Relay`, `Result.Retry`, `Retry`, `RelayKey` | `RelayMiddleware` and `RelayCall` in `urlelicitation/mcpgo` |
+
+`WithSealErrorFallback`, available in v0.10.0 and v0.11.0, was removed in v0.12.0. Remove it from the options passed to `New`. Modern URL mode calls propagate sealing errors even when application state is empty, so callers that relied on a plain URL after `ErrMissingClientID` must supply validated client identity before requesting a sealed continuation.
 
 See the [MCP elicitation specification](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation) and [multi round-trip requests](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr).
