@@ -1,7 +1,8 @@
 # Developing on mcp-toolkit
 
 The repository holds several Go modules: the root module and the nested
-modules `k8s`, `openapi` and `conformance`, each with its own `go.mod`. Go
+modules `k8s`, `openapi`, `telemetry` and `conformance`, each with its own
+`go.mod`. [Package layout](./package-layout.md) says what goes where. Go
 commands only see the module of the directory they run in, so run them once
 per module.
 
@@ -19,7 +20,7 @@ These targets cover the root module only. For a nested module, run the Go
 commands in its directory:
 
 ```sh
-for module in k8s openapi conformance; do
+for module in k8s openapi telemetry conformance; do
   (cd "$module" && go test ./... && go vet ./...)
 done
 ```
@@ -27,6 +28,13 @@ done
 CI runs `go mod tidy`, `go test -short -race ./...` and `go vet ./...` in
 every nested module, and fails when `go mod tidy` changes `go.mod` or
 `go.sum`.
+
+## Dependencies
+
+`make check-deps` fails when a module links a third-party module its
+allowlist in `hack/deps/` does not name, or when a package imports another
+module's `internal/` packages. Add a new dependency to the allowlist in the
+same change.
 
 ## Kubernetes tests against a real API server
 

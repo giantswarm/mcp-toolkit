@@ -42,8 +42,8 @@ import (
 	"github.com/giantswarm/mcp-oauth/handler"
 	"github.com/giantswarm/mcp-oauth/providers"
 	"github.com/giantswarm/mcp-toolkit/k8s"
-	policy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 // user is the user mcp-oauth validated, or nil.

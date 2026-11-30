@@ -1,0 +1,88 @@
+# Package layout
+
+## Folders
+
+`<feature>/` holds the code that works with either MCP SDK. The code for one
+SDK sits below it:
+
+| Folder | Holds |
+|---|---|
+| `<feature>/` | SDK-neutral types, rules and helpers |
+| `<feature>/mcpgo` | Code for [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) |
+| `<feature>/gosdk` | Code for the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) |
+
+For example, `toolpolicy.Options` configures tool policy for both SDKs, and
+`toolpolicy/mcpgo.New` and `toolpolicy/gosdk.New` apply it to each SDK's
+handlers.
+
+## Modules
+
+Both SDKs share the root module, `github.com/giantswarm/mcp-toolkit`. A
+package gets its own nested module only when it brings a heavy dependency set
+that most servers do not use:
+
+| Module | Heavy dependencies |
+|---|---|
+| `k8s` | client-go |
+| `openapi` | huma |
+| `telemetry` | OpenTelemetry SDK, autoexport, gRPC and Prometheus exporters |
+| `conformance` | Test fixtures and tools, not imported by servers |
+
+The root module depends on the standard library, both MCP SDKs and the
+OpenTelemetry API. No package imports the `internal/` packages of another
+module. `make check-deps` checks both rules against the per-module allowlists
+in `hack/deps/`, and CI runs it on every pull request.
+
+Each nested module is released on its own, with tags such as
+`telemetry/v0.1.0`.
+
+## Moved packages
+
+The old paths keep working for one minor release after a move. Their
+identifiers forward to the new ones and are marked deprecated, so
+`staticcheck` and `golangci-lint` report each use. A later release removes
+them.
+
+| Old path | New path |
+|---|---|
+| `middleware/mcpgo` | `toolpolicy/mcpgo` |
+| `middleware/gosdk` | `toolpolicy/gosdk` |
+| `tooldesc`: `Describe`, `Check`, `CheckServer`, `CheckConventions`, `CheckServerConventions`, `RenderDoc`, `RenderServerDoc` | `tooldesc/mcpgo`, same names. `tooldesc.Description`, `Summary`, `Budget`, `DefaultBudget`, `SummaryMax` and `Conventions` stay in `tooldesc`. |
+| `brand`: `Icon`, `WithIcon`, `GiantSwarmIcon`, `WithGiantSwarmIcon` | `brand/mcpgo`, same names. `brand.DataURI` and `brand.GiantSwarmDataURI` stay in `brand`. |
+| `tooldesctest.AssertDoc`, `tooldesctest.AssertServerDoc` | `tooldesctest.AssertFile` with the page from `tooldesc/mcpgo.RenderDoc`, `tooldesc/mcpgo.RenderServerDoc` or `tooldesc/gosdk.RenderDoc` |
+| `logging`, `metrics`, `tracing` | `telemetry/logging`, `telemetry/metrics`, `telemetry/tracing` in the `telemetry` module |
+| `urlelicitation` | `urlelicitation/mcpgo` |
+| `middleware/timeout`, `middleware/responsecap` | `toolpolicy/mcpgo` with `toolpolicy.Options`; set `MaxResultBytes: 128 << 10` to keep responsecap's default limit, since zero disables the limit |
+
+The root `logging`, `metrics` and `tracing` packages are frozen copies, not
+forwarders: the root module does not depend on the `telemetry` module. Fixes
+land in `telemetry` only.
+
+Most moves are an import path change. For `tooldesctest`:
+
+```go
+import (
+    "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
+    "github.com/giantswarm/mcp-toolkit/tooldesc/tooldesctest"
+)
+
+func TestToolsDocIsCurrent(t *testing.T) {
+    page, err := mcpgo.RenderServerDoc(newServer(), "# The tools")
+    require.NoError(t, err)
+    tooldesctest.AssertFile(t, "../../docs/tools.md", page)
+}
+```
+
+For telemetry, add the module and change the imports:
+
+```sh
+go get github.com/giantswarm/mcp-toolkit/telemetry@latest
+```
+
+```go
+import (
+    "github.com/giantswarm/mcp-toolkit/telemetry/logging"
+    "github.com/giantswarm/mcp-toolkit/telemetry/metrics"
+    "github.com/giantswarm/mcp-toolkit/telemetry/tracing"
+)
+```
