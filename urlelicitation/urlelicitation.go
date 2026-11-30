@@ -46,6 +46,8 @@
 // support restart the tool as a new call without its continuation; handlers
 // serving those clients must be able to restart from their arguments and
 // server-side state.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 package urlelicitation
 
 import (
@@ -66,6 +68,8 @@ import (
 
 // Sealer seals state for a validated user of type U and an originating
 // request, and opens it again for the same user and request.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 type Sealer[U any] interface {
 	Seal(user U, request string, payload []byte, ttl time.Duration) (string, error)
 	Open(user U, request, sealed string) ([]byte, error)
@@ -73,6 +77,8 @@ type Sealer[U any] interface {
 
 // URLParams is one URL the caller is asked to open: the specification's
 // ElicitRequestURLParams and the inputRequests key it is sent under.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 type URLParams struct {
 	// Key names the request in inputRequests.
 	Key string
@@ -86,17 +92,25 @@ type URLParams struct {
 var (
 	// ErrInvalidRequestState is a requestState that fails verification: not
 	// sealed by this server, changed, or issued to another person or request.
+	//
+	// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 	ErrInvalidRequestState = errors.New("urlelicitation: invalid requestState")
 	// ErrInvalidResponse is an input response that is not an elicitation
 	// result with a known action.
+	//
+	// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 	ErrInvalidResponse = errors.New("urlelicitation: invalid input response")
 )
 
 // DefaultTTL is how long a caller has to answer.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 const DefaultTTL = 15 * time.Minute
 
 // Elicitor asks callers, validated users of type U, to open URLs and reads
 // their results.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 type Elicitor[U any] struct {
 	sealer Sealer[U]
 	config
@@ -108,10 +122,14 @@ type config struct {
 }
 
 // Option configures an [Elicitor].
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 type Option func(*config)
 
 // WithTTL sets how long a caller has to answer. A nonpositive ttl keeps
 // [DefaultTTL].
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func WithTTL(ttl time.Duration) Option {
 	return func(c *config) {
 		if ttl > 0 {
@@ -124,11 +142,15 @@ func WithTTL(ttl time.Duration) Option {
 // with lapsed state is read as a first call, so the tool elicits again;
 // without this option it is rejected as [ErrInvalidRequestState].
 // A nil predicate is rejected by New.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func WithExpired(expired func(error) bool) Option {
 	return func(c *config) { c.expired = expired }
 }
 
 // New returns an Elicitor that seals with sealer.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func New[U any](sealer Sealer[U], opts ...Option) (*Elicitor[U], error) {
 	if isNil(sealer) {
 		return nil, errors.New("urlelicitation: a sealer is required")
@@ -159,6 +181,8 @@ type sealedState struct {
 // error is meant to be returned by the tool handler as is. The tool must
 // authenticate who before calling Elicit; earlier revisions and callers
 // without URL mode support do not invoke the sealer.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func (e *Elicitor[U]) Elicit(ctx context.Context, req mcp.CallToolRequest, who U, p URLParams, state []byte) (*mcp.CallToolResult, error) {
 	if p.Key == RelayKey {
 		return nil, fmt.Errorf("urlelicitation: the key %q is reserved for Relay", RelayKey)
@@ -195,6 +219,8 @@ func (e *Elicitor[U]) elicit(ctx context.Context, req mcp.CallToolRequest, who U
 
 // Result is the caller's answer to an elicitation, from the specification's
 // ElicitResult.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 type Result struct {
 	// Key is the inputRequests key the elicitation was sent under.
 	Key string
@@ -211,6 +237,8 @@ type Result struct {
 // [WithExpired]), or no input response under the key, which the
 // specification answers by eliciting again. A returned error is meant to be
 // returned by the tool handler as is; it is an invalid params error.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U) (*Result, error) {
 	if req.Params.RequestState == "" {
 		return nil, nil
@@ -247,6 +275,8 @@ func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U
 
 // SupportsURL reports whether the caller declared URL mode elicitation: in
 // the request from 2026-07-28, at initialize before.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func SupportsURL(ctx context.Context) bool {
 	var capabilities *mcp.ClientCapabilities
 	if info := server.RequestProtocolInfoFromContext(ctx); info != nil && info.Modern {
@@ -275,6 +305,8 @@ func fallback(ctx context.Context, p URLParams) *mcp.CallToolResult {
 // This local identifier does not authenticate the caller or protect state.
 // Pass it as the request argument to [Sealer] when sealing and opening state
 // to prevent reuse with another tool or different arguments.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo.
 func RequestBinding(req mcp.CallToolRequest) (string, error) {
 	args, err := json.Marshal(req.Params.Arguments)
 	if err != nil {
