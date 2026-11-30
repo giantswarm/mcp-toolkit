@@ -3,6 +3,7 @@ package tooldoc
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -117,56 +118,51 @@ func checkSchema(tool Tool, limit int) []error {
 	if err != nil {
 		return []error{err}
 	}
-	return walkSchema(tool.Name, "", schema, limit)
+	var errs []error
+	walkSchema("", "", schema, func(path, _ string, node map[string]any) {
+		d, ok := node["description"].(string)
+		if !ok {
+			return
+		}
+		if n := utf8.RuneCountInString(d); n > limit {
+			errs = append(errs, fmt.Errorf("%s: description is %d runes, over %d", join(tool.Name, path), n, limit))
+		}
+	})
+	return errs
 }
 
-// walkSchema checks the description of node and of everything below it.
-// path names a parameter as tool.name, a nested property as tool.name.field
-// and an array's items as tool.name[]; other keywords ($defs, anyOf, …)
-// appear as themselves.
-func walkSchema(tool, path string, node any, limit int) []error {
-	var errs []error
+// walkSchema calls visit for node and every schema object below it, parents
+// first and siblings in name order. path names a parameter as name, a nested
+// property as name.field and an array's items as name[]; other keywords
+// ($defs, anyOf, …) appear as themselves. property is the property name when
+// the object is the schema of a property, and empty otherwise.
+func walkSchema(path, property string, node any, visit func(path, property string, node map[string]any)) {
 	switch v := node.(type) {
 	case map[string]any:
-		if d, ok := v["description"].(string); ok {
-			if n := utf8.RuneCountInString(d); n > limit {
-				at := tool
-				if path != "" {
-					at += "." + path
-				}
-				errs = append(errs, fmt.Errorf("%s: description is %d runes, over %d", at, n, limit))
-			}
-		}
-		keys := make([]string, 0, len(v))
-		for k := range v {
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
-		for _, k := range keys {
+		visit(path, property, v)
+		for _, k := range sortedKeys(v) {
 			switch k {
 			case "description":
 			case "properties":
 				props, _ := v[k].(map[string]any)
-				names := make([]string, 0, len(props))
-				for name := range props {
-					names = append(names, name)
-				}
-				slices.Sort(names)
-				for _, name := range names {
-					errs = append(errs, walkSchema(tool, join(path, name), props[name], limit)...)
+				for _, name := range sortedKeys(props) {
+					walkSchema(join(path, name), name, props[name], visit)
 				}
 			case "items":
-				errs = append(errs, walkSchema(tool, path+"[]", v[k], limit)...)
+				walkSchema(path+"[]", "", v[k], visit)
 			default:
-				errs = append(errs, walkSchema(tool, join(path, k), v[k], limit)...)
+				walkSchema(join(path, k), "", v[k], visit)
 			}
 		}
 	case []any:
 		for i, e := range v {
-			errs = append(errs, walkSchema(tool, fmt.Sprintf("%s[%d]", path, i), e, limit)...)
+			walkSchema(fmt.Sprintf("%s[%d]", path, i), "", e, visit)
 		}
 	}
-	return errs
+}
+
+func sortedKeys(m map[string]any) []string {
+	return slices.Sorted(maps.Keys(m))
 }
 
 func join(path, name string) string {

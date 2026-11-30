@@ -23,3 +23,20 @@ func TestNativeDescriptionAndSchemaDocumentation(t *testing.T) {
 	require.ErrorContains(t, gosdk.Check([]*mcp.Tool{tool}, gosdk.DefaultBudget), "first line is empty")
 	require.Panics(t, func() { gosdk.Describe(strings.Repeat("x", gosdk.SummaryMax+1), "") })
 }
+
+func TestNativeConventions(t *testing.T) {
+	tool := &mcp.Tool{
+		Name:         "list_pods",
+		InputSchema:  json.RawMessage(`{"type":"object","properties":{"limit":{"type":"integer"},"cursor":{"type":"string"}}}`),
+		OutputSchema: json.RawMessage(`{"type":"object","properties":{"items":{"type":"array"},"nextCursor":{"type":"string"}}}`),
+		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: new(false), OpenWorldHint: new(false)},
+	}
+	require.NoError(t, gosdk.CheckConventions([]*mcp.Tool{tool}, gosdk.Conventions{}))
+
+	tool.Annotations, tool.OutputSchema = nil, nil
+	require.EqualError(t, gosdk.CheckConventions([]*mcp.Tool{tool}, gosdk.Conventions{}), strings.Join([]string{
+		"list_pods: convention: takes a cursor but its output schema has no string nextCursor",
+		"list_pods: convention: annotations leave destructiveHint, idempotentHint, openWorldHint, readOnlyHint unset",
+		"list_pods: convention: no output schema",
+	}, "\n"))
+}
