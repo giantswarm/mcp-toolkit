@@ -25,7 +25,10 @@ huma.Register(api, huma.Operation{
 - Errors are huma's RFC 9457 problem details (`application/problem+json`),
   the same format `httpx.WriteProblem` writes for routes outside the API. A
   body that does not match its schema, including an unknown member, is refused
-  with 422; a body that is not valid JSON with 400.
+  with 422; a body that is not valid JSON with 400. The error details name the
+  location and the problem but never repeat the request's values, which huma
+  would otherwise copy in (the whole request object for a missing or
+  unexpected property).
 
 Routes that are not huma operations stay on the same mux and are not in the
 document. Redirects and pages can still be operations: return a
