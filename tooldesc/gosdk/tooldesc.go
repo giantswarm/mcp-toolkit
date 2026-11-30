@@ -16,7 +16,7 @@ type Budget = tooldoc.Budget
 // DefaultBudget bounds descriptions and distinct summary prefixes.
 var DefaultBudget = tooldoc.DefaultBudget
 
-// Describe joins descriptions and panics when the summary violates its budget.
+// Describe joins descriptions and panics when [Summary] refuses the summary.
 func Describe(summary, details string) string {
 	description, err := Description(summary, details)
 	if err != nil {
@@ -29,6 +29,9 @@ func Describe(summary, details string) string {
 func Description(summary, details string) (string, error) {
 	return tooldoc.Description(summary, details)
 }
+
+// Summary validates the first-line discovery budget.
+func Summary(summary string) error { return tooldoc.Summary(summary) }
 
 // Check reports all description and schema budget violations in name order.
 func Check(tools []*mcp.Tool, budget Budget) error {

@@ -1,4 +1,4 @@
-package tooldesc
+package mcpgo
 
 import (
 	"encoding/json"

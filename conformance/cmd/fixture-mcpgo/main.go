@@ -12,12 +12,12 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/giantswarm/mcp-toolkit/brand"
+	brand "github.com/giantswarm/mcp-toolkit/brand/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/conformance/internal/serve"
 	"github.com/giantswarm/mcp-toolkit/httpx"
-	policy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	tooldesc "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 type pods struct {

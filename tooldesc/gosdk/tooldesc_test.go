@@ -40,3 +40,8 @@ func TestNativeConventions(t *testing.T) {
 		"list_pods: convention: no output schema",
 	}, "\n"))
 }
+
+func TestSummary_Refusals(t *testing.T) {
+	require.NoError(t, gosdk.Summary(strings.Repeat("é", gosdk.SummaryMax)))
+	require.Error(t, gosdk.Summary(strings.Repeat("x", gosdk.SummaryMax+1)))
+}
