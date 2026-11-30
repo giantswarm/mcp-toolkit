@@ -15,7 +15,7 @@ import (
 // budget — short enough that a stuck call doesn't hold a worker
 // indefinitely.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
 // sets the deadline.
 const DefaultTimeout = 30 * time.Second
@@ -33,7 +33,7 @@ const DefaultTimeout = 30 * time.Second
 // and tool name. A parent-context cancel propagates as-is so
 // caller-driven cancellation is not misreported as a timeout.
 //
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo] with
 // [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
 // sets the deadline.
 func New(d time.Duration) server.ToolHandlerMiddleware {

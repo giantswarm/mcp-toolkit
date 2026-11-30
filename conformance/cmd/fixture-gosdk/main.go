@@ -15,9 +15,9 @@ import (
 	"github.com/giantswarm/mcp-toolkit/brand/gosdk"
 	"github.com/giantswarm/mcp-toolkit/conformance/internal/serve"
 	"github.com/giantswarm/mcp-toolkit/httpx"
-	policy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
 	tooldesc "github.com/giantswarm/mcp-toolkit/tooldesc/gosdk"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
 )
 
 func main() {
