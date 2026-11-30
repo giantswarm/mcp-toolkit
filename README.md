@@ -20,6 +20,7 @@ Successful patterns from this module are upstream candidates for `mark3labs/mcp-
 | Path | Purpose |
 |---|---|
 | [`k8s`](./k8s) (separate Go module) | Caller-bound client-go clients and SelfSubjectAccessReviews, with explicit transport wrappers and expiry-aware caching. |
+| [`openapi`](./openapi) (separate Go module) | A REST API whose OpenAPI 3.1 document, request validation and RFC 9457 problem details come from each operation's Go types, through huma on the standard `ServeMux`; `openapitest` keeps the committed `api/openapi.yaml` current. |
 | [`toolpolicy`](./toolpolicy) | Limits, user log values, logger and meter for both adapters. Audit records tool and outcome without arguments or errors; the user callback owns its fields and redaction. See the [contract and migration guide](./docs/tool-policy.md). |
 | [`middleware/mcpgo`](./middleware/mcpgo) | Native mcp-go server option using its complete-result size limit, plus shared audit, deadlines and `mcp.server.operation.duration`. |
 | [`middleware/gosdk`](./middleware/gosdk) | Official SDK handler decorator with the same policy and a complete JSON result limit. |
