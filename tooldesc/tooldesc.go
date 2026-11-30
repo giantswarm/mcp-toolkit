@@ -42,3 +42,17 @@ func Check(tools []mcp.Tool, budget Budget) error {
 func CheckServer(target *server.MCPServer, budget Budget) error {
 	return Check(serverTools(target), budget)
 }
+
+// Conventions configures [CheckConventions].
+type Conventions = tooldoc.Conventions
+
+// CheckConventions reports, in name order, every way tools break the MCP
+// specification's tool name rules or the toolkit's tool conventions.
+func CheckConventions(tools []mcp.Tool, c Conventions) error {
+	return tooldoc.CheckConventions(documentedTools(tools), c)
+}
+
+// CheckServerConventions checks tools registered with AddTool or AddTools.
+func CheckServerConventions(target *server.MCPServer, c Conventions) error {
+	return CheckConventions(serverTools(target), c)
+}

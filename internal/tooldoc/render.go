@@ -8,13 +8,19 @@ import (
 	"strings"
 )
 
+// Tool is one tool as the checks and the page read it. A nil hint is one the
+// tool leaves unset.
 type Tool struct {
 	Name        string
 	Description string
-	ReadOnly    bool
+	ReadOnly    *bool
 	Destructive *bool
+	Idempotent  *bool
+	OpenWorld   *bool
 	RawSchema   bool
 	SchemaJSON  func() ([]byte, error)
+	// OutputSchemaJSON returns nil when the tool declares no output schema.
+	OutputSchemaJSON func() ([]byte, error)
 }
 
 // RenderDoc renders tools as the markdown page a server keeps as
@@ -61,7 +67,7 @@ func sortedByName(tools []Tool) []Tool {
 // kind reads a tool's annotations with the MCP defaults for unset hints:
 // not read-only, and destructive.
 func kind(tool Tool) string {
-	if tool.ReadOnly {
+	if tool.ReadOnly != nil && *tool.ReadOnly {
 		return "read-only"
 	}
 	if tool.Destructive == nil || *tool.Destructive {
@@ -86,9 +92,34 @@ func fenced(s string) string {
 	return fence + "text\n" + s + "\n" + fence
 }
 
+// MarshalSchema returns a [Tool] schema function that encodes schema, kind
+// naming it ("input", "output") in the error.
+func MarshalSchema(tool, kind string, schema any) func() ([]byte, error) {
+	return func() ([]byte, error) {
+		encoded, err := json.Marshal(schema)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %s schema: %w", tool, kind, err)
+		}
+		return encoded, nil
+	}
+}
+
 // inputSchema is the tool's input schema decoded, numbers as json.Number.
 func inputSchema(tool Tool) (any, error) {
-	b, err := tool.SchemaJSON()
+	return decodeSchema(tool.Name, "input", tool.SchemaJSON)
+}
+
+// outputSchema is the tool's output schema decoded like [inputSchema], or nil
+// when the tool declares none.
+func outputSchema(tool Tool) (any, error) {
+	if tool.OutputSchemaJSON == nil {
+		return nil, nil
+	}
+	return decodeSchema(tool.Name, "output", tool.OutputSchemaJSON)
+}
+
+func decodeSchema(tool, kind string, schemaJSON func() ([]byte, error)) (any, error) {
+	b, err := schemaJSON()
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +127,7 @@ func inputSchema(tool Tool) (any, error) {
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return nil, fmt.Errorf("%s: input schema: %w", tool.Name, err)
+		return nil, fmt.Errorf("%s: %s schema: %w", tool, kind, err)
 	}
 	return v, nil
 }

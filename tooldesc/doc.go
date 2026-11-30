@@ -14,6 +14,10 @@
 // description in the input schema, and a prefix no two tools may share (a
 // shared boilerplate opening leaves every summary saying the same).
 //
+// [CheckConventions] and [CheckServerConventions] hold tool names, argument
+// names, paging arguments, annotations and output schemas to the toolkit's
+// tool conventions, and report which rules come from the MCP specification.
+//
 // [RenderDoc] and [RenderServerDoc] write the markdown page a server keeps
 // as docs/tools.md: every description and input schema as a model reads
 // them, for review. Package tooldesctest keeps the page current in a test.

@@ -53,6 +53,54 @@ The LLM treats cursors as opaque — it passes them back unchanged. The toolkit 
 
 If a specific tool genuinely needs them (e.g. UI rendering downstream), add them to that tool's response — but don't add them to the convention.
 
+## Tool names, arguments and results
+
+Hold a server's tools to these rules in a test:
+
+```go
+func TestToolConventions(t *testing.T) {
+    require.NoError(t, tooldesc.CheckServerConventions(newServer(), tooldesc.Conventions{}))
+}
+```
+
+`tooldesc/gosdk.CheckConventions` does the same for official SDK tools. Each reported line says `spec:` when it breaks the MCP specification, and `convention:` when it breaks only the rules of this toolkit.
+
+### What the MCP specification asks
+
+From [the 2026-07-28 tools page](https://modelcontextprotocol.io/specification/2026-07-28/server/tools):
+
+- A tool name is 1 to 128 characters of `A-Z`, `a-z`, `0-9`, `_`, `-` and `.`, and is unique within the server. Both SDKs keep names unique by replacing a tool registered twice. The official SDK only logs a name that breaks the other rules and mcp-go accepts it, so the check reports it.
+- The input schema is a JSON Schema object, never `null`.
+- When a tool declares an output schema, its `structuredContent` conforms to it. A text block with the same JSON is recommended for clients that read only text.
+
+### What the toolkit adds
+
+| Rule | Example | Why |
+|---|---|---|
+| Tool names are snake_case, verb first | `list_pods`, `create_workspace` | One style across servers; muster prefixes them with the server, as in `x_kubernetes_list_pods` |
+| Argument names are camelCase, nested properties too | `dryRun`, `namespace`, `labelSelector` | Matches the protocol's own fields (`nextCursor`) and the Kubernetes objects tools pass through |
+| Pages take `limit` (integer) and `cursor` (string) arguments and answer with `nextCursor` | see [Paginated tool results](#paginated-tool-results) | `page`, `pageSize`, `pageToken`, `perPage`, `offset`, `maxResults` and `continue` are reported |
+| All four annotations are set on purpose: `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` | a read-only tool sets `destructiveHint: false` | Clients use them to decide whether to ask the person before a call |
+| Every tool declares an output schema and returns `structuredContent` | `mcp.WithOutputSchema[ListPodsResult]()` | Agents and the portal read fields instead of parsing text |
+
+The check reports a hint that is missing on the wire and a tool that is both read-only and destructive. It cannot tell a value set on purpose from a default: mcp-go's `NewTool` fills all four hints, `destructiveHint: true` among them, so set them with `mcp.WithToolAnnotation` and review the kind column of `docs/tools.md`.
+
+The check sees that an output schema is declared, not what a handler returns. Both SDKs validate the answer against it: with mcp-go, build the server with `server.WithOutputSchemaValidation()`; the official SDK validates the output of tools added with its typed `mcp.AddTool`.
+
+### Names an upstream provider owns
+
+A tool a server passes through from another provider keeps that provider's names, so clients that know the upstream tool still find it. List it in `Conventions.UpstreamNames`: its tool and argument names are skipped, but the specification's name rules, the annotations and the output schema still apply. When the upstream tool lacks annotations, add true ones where the server registers it.
+
+### Renaming an existing tool or argument
+
+A rename breaks every saved prompt, skill, muster workflow and client that uses the old name, without an error until the call fails. Before renaming:
+
+1. List the users of the old name: muster workflows, skills and prompts in the plugin marketplaces, agent definitions and the portal. A code search for the quoted name across the organisation finds most of them.
+2. Register the new name, and keep the old one as an alias that calls the same handler, with a summary that names its replacement: "Renamed to list_pods; this name will be removed."
+3. Ship both for at least one release, update the users found in step 1, and remove the old name only once they are all migrated. Name the removal in the release notes.
+
+For an argument, accept both names for the same release, prefer the new one when both are sent, and keep the old one out of the schema's `required` list.
+
 ## Tool descriptions
 
 A model behind muster picks its tool from a **summary**: `filter_tools` and `list_tools` answer with each description's first line, cut to 120 runes. The full description arrives with `describe_tool`, only after the pick, and an MCP client without muster loads every description on every request. So each sentence costs tokens on every listing, and the summary line decides whether the tool gets chosen at all. Build descriptions with [`tooldesc.Describe`](../tooldesc) and hold them to a budget in a test with `tooldesc.CheckServer` (giantswarm/giantswarm#38592).
