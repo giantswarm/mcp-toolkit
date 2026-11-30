@@ -14,6 +14,10 @@ import (
 // large kube list calls, …). 30s is the typical kubelet probe
 // budget — short enough that a stuck call doesn't hold a worker
 // indefinitely.
+//
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
+// sets the deadline.
 const DefaultTimeout = 30 * time.Second
 
 // New returns middleware that wraps each tool call in
@@ -28,6 +32,10 @@ const DefaultTimeout = 30 * time.Second
 // with an IsError CallToolResult containing the timeout duration
 // and tool name. A parent-context cancel propagates as-is so
 // caller-driven cancellation is not misreported as a timeout.
+//
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
+// sets the deadline.
 func New(d time.Duration) server.ToolHandlerMiddleware {
 	if d == 0 {
 		d = DefaultTimeout

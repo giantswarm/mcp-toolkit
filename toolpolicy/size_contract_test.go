@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
-	gopolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
-	legacyPolicy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
+	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
 )
 
@@ -28,7 +28,7 @@ func resultAdapters() map[string]resultAdapter {
 			t.Helper()
 			var value mcpgo.CallToolResult
 			require.NoError(t, json.Unmarshal([]byte(fixture), &value))
-			server := mcpgoserver.NewMCPServer("contract", "1.0.0", legacyPolicy.New(options))
+			server := mcpgoserver.NewMCPServer("contract", "1.0.0", mcpgoPolicy.New(options))
 			server.AddTool(mcpgo.NewTool(contractTool), func(context.Context, mcpgo.CallToolRequest) (*mcpgo.CallToolResult, error) { return &value, nil })
 			response := server.HandleMessage(t.Context(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"test_tool"}}`))
 			success, ok := response.(mcpgo.JSONRPCResponse)
@@ -42,7 +42,7 @@ func resultAdapters() map[string]resultAdapter {
 			t.Helper()
 			var value gosdk.CallToolResult
 			require.NoError(t, json.Unmarshal([]byte(fixture), &value))
-			result, err := gopolicy.New(options)(func(context.Context, *gosdk.CallToolRequest) (*gosdk.CallToolResult, error) { return &value, nil })(t.Context(), &gosdk.CallToolRequest{Params: &gosdk.CallToolParamsRaw{Name: contractTool}})
+			result, err := gosdkPolicy.New(options)(func(context.Context, *gosdk.CallToolRequest) (*gosdk.CallToolResult, error) { return &value, nil })(t.Context(), &gosdk.CallToolRequest{Params: &gosdk.CallToolParamsRaw{Name: contractTool}})
 			require.NoError(t, err)
 			encoded, err := json.Marshal(result)
 			require.NoError(t, err)

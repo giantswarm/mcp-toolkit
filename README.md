@@ -24,8 +24,8 @@ Successful patterns from this module are upstream candidates for `mark3labs/mcp-
 | [`toolpolicy`](./toolpolicy) | Limits, user log values, logger and meter for both adapters. Audit records tool and outcome without arguments or errors; the user callback owns its fields and redaction. See the [contract and migration guide](./docs/tool-policy.md). |
 | [`middleware/mcpgo`](./middleware/mcpgo) | Native mcp-go server option using its complete-result size limit, plus shared audit, deadlines and `mcp.server.operation.duration`. |
 | [`middleware/gosdk`](./middleware/gosdk) | Official SDK handler decorator with the same policy and a complete JSON result limit. |
-| [`middleware/responsecap`](./middleware/responsecap) | Reject oversized tool responses with a typed `response_too_large` error and `IsError = true`, instead of letting the LLM consume truncated-but-syntactically-valid output. |
-| [`middleware/timeout`](./middleware/timeout) | Per-tool-call `context.WithTimeout` middleware. On deadline, returns an `IsError` `CallToolResult` containing `tool X exceeded timeout of Ys` rather than a silent hang or generic context error. Parent-context cancellation propagates unchanged. |
+| [`middleware/responsecap`](./middleware/responsecap) | Deprecated: use `middleware/mcpgo` with `toolpolicy.Options.MaxResultBytes`. Reject oversized tool responses with a typed `response_too_large` error and `IsError = true`, instead of letting the LLM consume truncated-but-syntactically-valid output. |
+| [`middleware/timeout`](./middleware/timeout) | Deprecated: use `middleware/mcpgo` with `toolpolicy.Options.Timeout`. Per-tool-call `context.WithTimeout` middleware. On deadline, returns an `IsError` `CallToolResult` containing `tool X exceeded timeout of Ys` rather than a silent hang or generic context error. Parent-context cancellation propagates unchanged. |
 | [`urlelicitation`](./urlelicitation) | Ask a tool's caller to open a URL with MCP URL mode elicitation, and relay such a request from a server the tool called (mcp-go). `requestState` is sealed for the caller and originating request by a `Sealer`, which mcp-oauth's `requeststate.Sealer` implements for `*providers.UserInfo`. See [fallback policy and URL safety](./docs/urlelicitation.md). |
 | [`health`](./health) | Stdlib-only `/healthz` (unconditional 200) and `/readyz` (atomic `SetReady` flag) HTTP handlers. Liveness can't flap; readiness is pod-local so downstream hiccups don't yank every replica's endpoint at once. |
 | [`httpx`](./httpx) | Graceful HTTP shutdown, including `RunWithShutdownContext` for a caller-owned process deadline, RFC 9457 `Problem` / `WriteProblem`, and `ProtectOrigin` for every MCP HTTP method, including loopback Host validation. |
@@ -62,7 +62,7 @@ s := mcpserver.NewMCPServer("my-mcp", "1.0.0",
 
 [`docs/kubernetes.md`](./docs/kubernetes.md) shows these packages together with the optional `k8s` module, so tools call Kubernetes with the caller's own token.
 
-For the official SDK, wrap each native handler with `middleware/gosdk.New(options)` before `Server.AddTool`. `Timeout == 0` selects 30 seconds; negative disables it. Nonpositive `MaxResultBytes` disables the limit. Applications whose existing configuration uses zero to disable timeouts translate it to a negative duration. Both adapters distinguish parent cancellation from their own deadline and leave native SDK spans intact. The older `middleware/timeout` and text-only `middleware/responsecap` remain available during consumer migration.
+For the official SDK, wrap each native handler with `middleware/gosdk.New(options)` before `Server.AddTool`. `Timeout == 0` selects 30 seconds; negative disables it. Nonpositive `MaxResultBytes` disables the limit. Applications whose existing configuration uses zero to disable timeouts translate it to a negative duration. Both adapters distinguish parent cancellation from their own deadline and leave native SDK spans intact. The older `middleware/timeout` and text-only `middleware/responsecap` are deprecated: `middleware/mcpgo` replaces both, and `MaxResultBytes: 128 << 10` keeps responsecap's default limit.
 
 The OTel signal `Init` helpers — `tracing.Init`, `metrics.Init`,
 `logging.Init` — share a functional-options API. The common shape is
@@ -100,9 +100,11 @@ logger, shutdownLogging, err := logging.Init(ctx,
 
 Override knobs are package-local `Option` functions:
 `metrics.WithViews`, `metrics.WithExemplarFilter`,
-`logging.WithExtraHandlers`, `logging.WithTraceContextAttrs`,
-`*.WithResourceOptions`. Each package's runnable `Example_*` functions
-show idiomatic combinations.
+`logging.WithExtraHandlers`, `*.WithResourceOptions`.
+`logging.WithTraceContextAttrs` is not an option: it wraps a
+`slog.Handler` so its records carry `trace_id` and `span_id`, for
+example a handler passed to `logging.WithExtraHandlers`. Each package's
+runnable `Example_*` functions show idiomatic combinations.
 
 ## Contributing
 
