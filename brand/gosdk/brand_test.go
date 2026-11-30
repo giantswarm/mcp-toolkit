@@ -17,3 +17,12 @@ func TestNativeIconPreservesWireRepresentation(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, string(expected), string(actual))
 }
+
+func TestIconMatchesMCPGo(t *testing.T) {
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)
+	expected, err := json.Marshal(mcpgo.Icon(svg))
+	require.NoError(t, err)
+	actual, err := json.Marshal(gosdk.Icon(svg))
+	require.NoError(t, err)
+	require.JSONEq(t, string(expected), string(actual))
+}
