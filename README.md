@@ -40,6 +40,8 @@ Conventions consumer MCP servers should follow are documented in [`docs/conventi
 
 Read request metadata through the server SDK; see the [metadata migration guide](./docs/request-metadata.md).
 
+Check a server against the MCP conformance runner with `make conformance URL=…`; see [MCP conformance](./docs/conformance.md).
+
 More to follow as they get extracted from real consumers.
 
 ## Usage

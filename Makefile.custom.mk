@@ -9,3 +9,8 @@ test-envtest: ## Run the k8s module tests against a real kube-apiserver with RBA
 	assets="$$(GOWORK=off go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION) use $(ENVTEST_K8S_VERSION) -p path)"; \
 	test -n "$$assets"; \
 	cd k8s && KUBEBUILDER_ASSETS="$$assets" GOWORK=off go test -race -count=1 -run Envtest -v ./...
+
+.PHONY: conformance
+conformance: ## Run MCP conformance checks against URL; CONFORMANCE_TOKEN and CONFORMANCE_BASELINE are optional.
+	@test -n "$(URL)" || { echo "usage: make conformance URL=https://mcp.example.com/mcp" >&2; exit 2; }
+	./conformance/run.sh "$(URL)"

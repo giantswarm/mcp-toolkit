@@ -1,0 +1,4 @@
+server:
+  # mcp-go v1.6.0 answers 200, not 404, to a request on a session that a
+  # DELETE terminated.
+  - server-session-lifecycle:server-session-terminated-returns-404
