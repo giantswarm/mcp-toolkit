@@ -26,9 +26,9 @@ Successful patterns from this module are upstream candidates for `mark3labs/mcp-
 | [`toolpolicy/gosdk`](./toolpolicy/gosdk) | Official SDK handler decorator with the same policy and a complete JSON result limit. |
 | [`tooldesc`](./tooldesc) | Tool descriptions that lead with a summary line of at most 120 runes, all muster's `filter_tools` shows, and the budgets they are held to. |
 | [`tooldesc/mcpgo`](./tooldesc/mcpgo), [`tooldesc/gosdk`](./tooldesc/gosdk) | `Describe(summary, details)` panics on a summary that doesn't fit as the tool is built, so the server's tests fail; `Check` holds every description, and every description in the input schemas, to a budget in a test; `CheckConventions` holds tool names, argument names, paging, annotations and output schemas to the [tool conventions](./docs/conventions.md#tool-names-arguments-and-results); `RenderDoc` writes the `docs/tools.md` reviewers read the text in. What goes where in a description is in [`docs/conventions.md`](./docs/conventions.md#tool-descriptions). |
-| [`tooldesc/tooldesctest`](./tooldesc/tooldesctest) | `AssertFile` keeps the rendered `docs/tools.md` current in a test. |
+| [`tooldesc/tooldesctest`](./tooldesc/tooldesctest) | `AssertDocFile` keeps the rendered `docs/tools.md` current in a test. |
 | [`brand`](./brand) | The Giant Swarm logo as an SVG data URI, so clients such as muster and the developer portal can show the server's MCP icon (`serverInfo.icons`) without network access. |
-| [`brand/mcpgo`](./brand/mcpgo), [`brand/gosdk`](./brand/gosdk) | The logo as each SDK's icon: `server.NewMCPServer("my-mcp", "1.0.0", mcpgo.WithGiantSwarmIcon())`. `mcpgo.WithIcon(svg)` sets another embedded SVG, such as an upstream project's logo. |
+| [`brand/mcpgo`](./brand/mcpgo), [`brand/gosdk`](./brand/gosdk) | The logo as each SDK's icon: `server.NewMCPServer("my-mcp", "1.0.0", brandmcpgo.WithGiantSwarmIcon())`. `brandmcpgo.WithIcon(svg)` sets another embedded SVG, such as an upstream project's logo. |
 | [`urlelicitation`](./urlelicitation) | Ask a tool's caller to open a URL with MCP URL mode elicitation, and relay such a request from a server the tool called (mcp-go; its target path is `urlelicitation/mcpgo`). `requestState` is sealed for the caller and originating request by a `Sealer`, which mcp-oauth's `requeststate.Sealer` implements for `*providers.UserInfo`. See [fallback policy and URL safety](./docs/urlelicitation.md). |
 | [`health`](./health) | Stdlib-only `/healthz` (unconditional 200) and `/readyz` (atomic `SetReady` flag) HTTP handlers. Liveness can't flap; readiness is pod-local so downstream hiccups don't yank every replica's endpoint at once. |
 | [`httpx`](./httpx) | Graceful HTTP shutdown, including `RunWithShutdownContext` for a caller-owned process deadline, RFC 9457 `Problem` / `WriteProblem`, and `ProtectOrigin` for every MCP HTTP method, including loopback Host validation. |
@@ -38,7 +38,7 @@ Successful patterns from this module are upstream candidates for `mark3labs/mcp-
 | [`k8s`](./k8s) (`k8s` module) | Caller-bound client-go clients and SelfSubjectAccessReviews, with explicit transport wrappers and expiry-aware caching. |
 | [`openapi`](./openapi) (`openapi` module) | A REST API whose OpenAPI 3.1 document, request validation and RFC 9457 problem details come from each operation's Go types, through huma on the standard `ServeMux`; `openapitest` keeps the committed `api/openapi.yaml` current. |
 
-Deprecated paths, kept for one minor release: `middleware/mcpgo` and `middleware/gosdk` (now `toolpolicy/mcpgo` and `toolpolicy/gosdk`), the mcp-go functions of `tooldesc` and `brand` (now in `tooldesc/mcpgo` and `brand/mcpgo`), `tooldesctest.AssertDoc` and `AssertServerDoc` (now `AssertFile`), `logging`, `metrics` and `tracing` (now in the `telemetry` module), and the older `middleware/timeout` and `middleware/responsecap` (replaced by `toolpolicy/mcpgo`).
+Deprecated paths, kept for one minor release: `middleware/mcpgo` and `middleware/gosdk` (now `toolpolicy/mcpgo` and `toolpolicy/gosdk`), the mcp-go functions of `tooldesc` and `brand` (now in `tooldesc/mcpgo` and `brand/mcpgo`), `tooldesctest.AssertDoc` and `AssertServerDoc` (now `AssertDocFile`), `logging`, `metrics` and `tracing` (now in the `telemetry` module), and the older `middleware/timeout` and `middleware/responsecap` (replaced by `toolpolicy/mcpgo`).
 
 Conventions consumer MCP servers should follow are documented in [`docs/conventions.md`](./docs/conventions.md) — the paginated tool-result shape (`{ items, nextCursor }`), tool and argument names, annotations and output schemas, and what goes into a tool description.
 
@@ -56,11 +56,11 @@ Each package has its own documentation. Configure policy at server construction:
 import (
     mcpserver "github.com/mark3labs/mcp-go/server"
     "github.com/giantswarm/mcp-toolkit/toolpolicy"
-    policy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
+    policymcpgo "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 s := mcpserver.NewMCPServer("my-mcp", "1.0.0",
-    policy.New(toolpolicy.Options{MaxResultBytes: 128 << 10, Logger: logger}),
+    policymcpgo.New(toolpolicy.Options{MaxResultBytes: 128 << 10, Logger: logger}),
 )
 ```
 

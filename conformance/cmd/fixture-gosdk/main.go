@@ -12,26 +12,26 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/giantswarm/mcp-toolkit/brand/gosdk"
+	brandgosdk "github.com/giantswarm/mcp-toolkit/brand/gosdk"
 	"github.com/giantswarm/mcp-toolkit/conformance/internal/serve"
 	"github.com/giantswarm/mcp-toolkit/httpx"
-	tooldesc "github.com/giantswarm/mcp-toolkit/tooldesc/gosdk"
+	tooldescgosdk "github.com/giantswarm/mcp-toolkit/tooldesc/gosdk"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
-	policy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
+	policygosdk "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
 )
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:38592", "address to listen on")
 	flag.Parse()
 
-	s := mcp.NewServer(&mcp.Implementation{Name: "conformance-gosdk", Version: "0.0.0", Icons: []mcp.Icon{gosdk.GiantSwarmIcon()}}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "conformance-gosdk", Version: "0.0.0", Icons: []mcp.Icon{brandgosdk.GiantSwarmIcon()}}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:         "list_pods",
-		Description:  tooldesc.Describe("List pods in a namespace.", ""),
+		Description:  tooldescgosdk.Describe("List pods in a namespace.", ""),
 		InputSchema:  json.RawMessage(`{"type":"object","properties":{"namespace":{"type":"string","description":"The namespace."}}}`),
 		OutputSchema: json.RawMessage(`{"type":"object","properties":{"items":{"type":"array","items":{"type":"string"}}},"required":["items"]}`),
 		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)},
-	}, policy.New(toolpolicy.Options{MaxResultBytes: 1 << 20})(func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	}, policygosdk.New(toolpolicy.Options{MaxResultBytes: 1 << 20})(func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return &mcp.CallToolResult{
 			Content:           []mcp.Content{&mcp.TextContent{Text: `{"items":[]}`}},
 			StructuredContent: map[string]any{"items": []string{}},

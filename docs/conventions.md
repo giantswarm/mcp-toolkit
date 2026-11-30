@@ -55,11 +55,11 @@ If a specific tool genuinely needs them (e.g. UI rendering downstream), add them
 
 ## Tool names, arguments and results
 
-Hold a server's tools to these rules in a test, here with `github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo` imported as `tooldesc`:
+Hold a server's tools to these rules in a test, here with `github.com/giantswarm/mcp-toolkit/tooldesc` and `github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo` imported as `tooldescmcpgo`:
 
 ```go
 func TestToolConventions(t *testing.T) {
-    require.NoError(t, tooldesc.CheckServerConventions(newServer(), tooldesc.Conventions{}))
+    require.NoError(t, tooldescmcpgo.CheckServerConventions(newServer(), tooldesc.Conventions{}))
 }
 ```
 
@@ -103,11 +103,11 @@ For an argument, accept both names for the same release, prefer the new one when
 
 ## Tool descriptions
 
-A model behind muster picks its tool from a **summary**: `filter_tools` and `list_tools` answer with each description's first line, cut to 120 runes. The full description arrives with `describe_tool`, only after the pick, and an MCP client without muster loads every description on every request. So each sentence costs tokens on every listing, and the summary line decides whether the tool gets chosen at all. Build descriptions with `Describe` from [`tooldesc/mcpgo`](../tooldesc/mcpgo) or [`tooldesc/gosdk`](../tooldesc/gosdk) and hold them to a budget in a test with `CheckServer` or `Check` (giantswarm/giantswarm#38592). The examples import `tooldesc/mcpgo` as `tooldesc`.
+A model behind muster picks its tool from a **summary**: `filter_tools` and `list_tools` answer with each description's first line, cut to 120 runes. The full description arrives with `describe_tool`, only after the pick, and an MCP client without muster loads every description on every request. So each sentence costs tokens on every listing, and the summary line decides whether the tool gets chosen at all. Build descriptions with `Describe` from [`tooldesc/mcpgo`](../tooldesc/mcpgo) or [`tooldesc/gosdk`](../tooldesc/gosdk) and hold them to a budget in a test with `CheckServer` or `Check` (giantswarm/giantswarm#38592). The examples import `tooldesc` for the budgets and `tooldesc/mcpgo` as `tooldescmcpgo`.
 
 ```go
 mcp.NewTool("update_repository",
-    tooldesc.Describe(
+    tooldescmcpgo.Describe(
         "Change a declared repository's team-file entry. Pass the whole entry, not a patch: omitted fields are removed.",
         "Lifecycle: set_lifecycle. Owner: transfer_repository. The team reviews the pull request.",
     ),
@@ -117,17 +117,17 @@ mcp.NewTool("update_repository",
 
 ```go
 func TestToolDescriptions(t *testing.T) {
-    require.NoError(t, tooldesc.CheckServer(newServer(), tooldesc.DefaultBudget))
+    require.NoError(t, tooldescmcpgo.CheckServer(newServer(), tooldesc.DefaultBudget))
 }
 ```
 
-Keep the text in review, too: a generated `docs/tools.md` shows every description and input schema exactly as a model reads them, and a test keeps it current. `RenderServerDoc` (mcp-go) or `RenderDoc` (either SDK) writes the page, each description in a fenced text block so GitHub interprets none of it, and the schemas as the tool sends them; `tooldesctest.AssertFile` compares it with the file and writes it under `TOOLS_DOC_UPDATE=1`.
+Keep the text in review, too: a generated `docs/tools.md` shows every description and input schema exactly as a model reads them, and a test keeps it current. `RenderServerDoc` (mcp-go) or `RenderDoc` (either SDK) writes the page, each description in a fenced text block so GitHub interprets none of it, and the schemas as the tool sends them; `tooldesctest.AssertDocFile` compares it with the file and writes it under `TOOLS_DOC_UPDATE=1`.
 
 ```go
 func TestToolsDocIsCurrent(t *testing.T) {
-    page, err := tooldesc.RenderServerDoc(newServer(), "# The tools\n\nGenerated from the registered tools.")
+    page, err := tooldescmcpgo.RenderServerDoc(newServer(), "# The tools\n\nGenerated from the registered tools.")
     require.NoError(t, err)
-    tooldesctest.AssertFile(t, "../../docs/tools.md", page)
+    tooldesctest.AssertDocFile(t, "../../docs/tools.md", page)
 }
 ```
 
