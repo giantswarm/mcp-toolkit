@@ -103,6 +103,8 @@ func WithExemplarFilter(filter exemplar.Filter) Option {
 // here to insulate consumers from future SDK drift. Override via
 // WithExemplarFilter when the production-correlation default is wrong
 // for the deployment.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/metrics.Init.
 func Init(ctx context.Context, opts ...Option) (Shutdown, error) {
 	c := config{}
 	for _, opt := range opts {

@@ -72,6 +72,8 @@ type Shutdown func(ctx context.Context) error
 //
 // The OTLP path requires neither traces nor metrics to be configured —
 // the three signals are independent.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/logging.Init.
 func Init(ctx context.Context, opts ...Option) (*slog.Logger, Shutdown, error) {
 	c := config{}
 	for _, opt := range opts {
