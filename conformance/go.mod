@@ -3,7 +3,7 @@ module github.com/giantswarm/mcp-toolkit/conformance
 go 1.26.0
 
 require (
-	github.com/giantswarm/mcp-toolkit v0.0.0
+	github.com/giantswarm/mcp-toolkit v0.13.0
 	github.com/mark3labs/mcp-go v1.6.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/stretchr/testify v1.12.1
