@@ -3,6 +3,8 @@ package mcpgo_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +30,8 @@ const (
 	relayTool      = "start"
 	bestEffortTool = "best_effort"
 	ownTool        = "own_sign_in"
+	goErrorTool    = "go_error"
+	errorArg       = "error"
 )
 
 // calledCall is one tools/call the called server served.
@@ -89,8 +93,9 @@ func userFrom(ctx context.Context) (user, bool) {
 }
 
 // relayServer serves relayTool, which looks the name up on the called
-// server; bestEffortTool, which ignores a failed lookup; and ownTool, which
-// elicits a sign-in of its own. The caller is the person the X-User header
+// server; bestEffortTool, which ignores a failed lookup; ownTool, which
+// elicits a sign-in of its own; and goErrorTool, which answers with the Go
+// error its error argument names. The caller is the person the X-User header
 // names; without it there is no validated caller.
 func relayServer(t *testing.T, called *mcpclient.Client, e *urlelicitation.Elicitor[user]) string {
 	t.Helper()
@@ -98,7 +103,7 @@ func relayServer(t *testing.T, called *mcpclient.Client, e *urlelicitation.Elici
 		req := mcp.CallToolRequest{}
 		req.Params.Name = calledTool
 		req.Params.Arguments = map[string]any{nameArg: name}
-		return urlelicitation.CallTool(ctx, req, called.CallTool)
+		return urlelicitation.RelayCall(ctx, req, called.CallTool)
 	}
 	s := server.NewMCPServer("relay", "test", server.WithToolHandlerMiddleware(urlelicitation.RelayMiddleware(e, userFrom)))
 	s.AddTool(mcp.NewTool(relayTool, mcp.WithString(nameArg)), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -111,10 +116,24 @@ func relayServer(t *testing.T, called *mcpclient.Client, e *urlelicitation.Elici
 	s.AddTool(mcp.NewTool(bestEffortTool), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		_, _ = lookup(ctx, "x")
 		pending := "none"
-		if err := urlelicitation.Pending(ctx); err != nil {
+		if err := urlelicitation.PendingInput(ctx); err != nil {
 			pending = err.Error()
 		}
 		return mcp.NewToolResultText("pending: " + pending), nil
+	})
+	s.AddTool(mcp.NewTool(goErrorTool, mcp.WithString(errorArg)), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		switch req.GetString(errorArg, "") {
+		case "unrelated":
+			_, _ = lookup(ctx, "go")
+			return nil, errors.New("backend unavailable")
+		case "unrecorded":
+			return nil, fmt.Errorf("cached: %w", urlelicitation.ErrURLInputRequired)
+		}
+		res, err := lookup(ctx, "go")
+		if err != nil {
+			return nil, fmt.Errorf("lookup: %w", err)
+		}
+		return res, nil
 	})
 	s.AddTool(mcp.NewTool(ownTool), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		who, _ := userFrom(ctx)
@@ -311,6 +330,39 @@ func TestRelayToLegacyCallerWithURLMode(t *testing.T) {
 	require.True(t, called.Calls()[0].DeclaredURL)
 }
 
+func TestRelayRelaysAGoErrorWrappingErrURLInputRequired(t *testing.T) {
+	called := &calledServer{}
+	alice := alicePerson.connect(t, relayServer(t, called.start(t), elicitor(t, &fakeSealer{})))
+
+	res, err := callTool(t, alice, goErrorTool, nil, mcp.MultiRoundTripParams{})
+	require.NoError(t, err)
+	require.True(t, res.NeedsInput(), textOf(res))
+	for _, in := range res.InputRequests {
+		require.Equal(t, calledSignIn, in.Elicitation.URL)
+	}
+
+	res, err = callTool(t, alice, goErrorTool, nil, answerTo(t, res, mcp.ElicitationResponseActionAccept))
+	require.NoError(t, err)
+	require.Equal(t, "found go", textOf(res))
+	require.Len(t, called.Calls(), 2)
+}
+
+func TestRelayReturnsOtherGoErrorsAsIs(t *testing.T) {
+	for name, want := range map[string]string{
+		"unrelated":  "backend unavailable",
+		"unrecorded": "cached: URL input required",
+	} {
+		t.Run(name, func(t *testing.T) {
+			called := &calledServer{}
+			alice := alicePerson.connect(t, relayServer(t, called.start(t), elicitor(t, &fakeSealer{})))
+
+			res, err := callTool(t, alice, goErrorTool, map[string]any{errorArg: name}, mcp.MultiRoundTripParams{})
+			require.ErrorContains(t, err, want)
+			require.Nil(t, res)
+		})
+	}
+}
+
 func TestRelayKeepsSuccessfulResults(t *testing.T) {
 	called := &calledServer{}
 	alice := alicePerson.connect(t, relayServer(t, called.start(t), elicitor(t, &fakeSealer{})))
@@ -368,7 +420,7 @@ func TestRelayFailureIsLoggedAndFailsTheCall(t *testing.T) {
 	require.Contains(t, logs.String(), "tool="+relayTool)
 }
 
-func TestCallToolOutsideTheMiddleware(t *testing.T) {
+func TestRelayCallOutsideTheMiddleware(t *testing.T) {
 	req := mcp.CallToolRequest{}
 	req.Params.Name = calledTool
 	asks := func(ctx context.Context, got mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -377,15 +429,15 @@ func TestCallToolOutsideTheMiddleware(t *testing.T) {
 			Mode: mcp.ElicitationModeURL, Message: "Sign in.", URL: calledSignIn,
 		}).ToolResult(), nil
 	}
-	_, err := urlelicitation.CallTool(t.Context(), req, asks)
+	_, err := urlelicitation.RelayCall(t.Context(), req, asks)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
 	require.ErrorContains(t, err, "Sign in. Open "+calledSignIn+" and then retry")
-	require.NoError(t, urlelicitation.Pending(t.Context()))
+	require.NoError(t, urlelicitation.PendingInput(t.Context()))
 
 	form := func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return server.NewInputRequestBuilder("").Elicit("k", mcp.ElicitationParams{Message: "name?"}).ToolResult(), nil
 	}
-	_, err = urlelicitation.CallTool(t.Context(), req, form)
+	_, err = urlelicitation.RelayCall(t.Context(), req, form)
 	require.Error(t, err)
 	require.NotErrorIs(t, err, urlelicitation.ErrURLInputRequired)
 }

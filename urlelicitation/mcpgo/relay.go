@@ -15,13 +15,13 @@ import (
 // relayKey is the inputRequests key a relayed elicitation is sent under.
 const relayKey = "relayed_url"
 
-// ErrURLInputRequired is a call made with [CallTool] that the called server
+// ErrURLInputRequired is a call made with [RelayCall] that the called server
 // answered with a URL elicitation. The error text names the URL, so a caller
 // that cannot answer elicitations can open it and retry.
 var ErrURLInputRequired = errors.New("URL input required")
 
 // RelayMiddleware relays URL elicitations from servers a tool calls with
-// [CallTool] to the tool's caller, and the caller's answers back. user
+// [RelayCall] to the tool's caller, and the caller's answers back. user
 // returns the validated caller that requestState is sealed for, and false
 // when there is none.
 //
@@ -31,15 +31,16 @@ var ErrURLInputRequired = errors.New("URL input required")
 //   - A retry that answers a relayed elicitation with decline or cancel does
 //     not run the tool: the caller gets a tool error.
 //   - A retry that accepts it sends the answer and the called server's
-//     requestState with the tool's next [CallTool] to the call that asked.
+//     requestState with the tool's next [RelayCall] to the call that asked.
 //   - When the caller declared URL mode elicitation or answers a relayed
-//     one, CallTool declares URL mode elicitation to the called server and
+//     one, RelayCall declares URL mode elicitation to the called server and
 //     records the first URL elicitation it answers with. If the tool then
-//     returns an error result, the caller gets that elicitation in its place.
-//     A Go error from the tool is returned as is.
+//     returns an error result, or a Go error wrapping [ErrURLInputRequired],
+//     the caller gets that elicitation in its place. Any other Go error from
+//     the tool is returned as is.
 //
 // Retries of the tool's own elicitations pass through to the tool. A tool
-// with effects calls [Pending] before them, so that a retry does not repeat
+// with effects calls [PendingInput] before them, so that a retry does not repeat
 // them. A nil user function with a non-nil e panics.
 func RelayMiddleware[U any](e *Elicitor[U], user func(context.Context) (U, bool)) server.ToolHandlerMiddleware {
 	if e != nil && user == nil {
@@ -86,7 +87,7 @@ func (e *Elicitor[U]) serve(ctx context.Context, req mcp.CallToolRequest, who U,
 	r := &relay{retry: retry}
 	res, err := next(context.WithValue(ctx, relayContextKey{}, r), req)
 	p := r.pending()
-	if p == nil || err != nil || res == nil || !res.IsError {
+	if p == nil || !needsRelay(res, err) {
 		return res, err
 	}
 	relayed, err := e.relay(ctx, req, who, p.target, p.relayed)
@@ -97,13 +98,22 @@ func (e *Elicitor[U]) serve(ctx context.Context, req mcp.CallToolRequest, who U,
 	return relayed, err
 }
 
-// CallTool makes a tools/call to another server with call, such as an mcp-go
+// needsRelay reports whether the tool gave up on a call that needs input: it
+// returned an error result, or a Go error wrapping [ErrURLInputRequired].
+func needsRelay(res *mcp.CallToolResult, err error) bool {
+	if err != nil {
+		return errors.Is(err, ErrURLInputRequired)
+	}
+	return res != nil && res.IsError
+}
+
+// RelayCall makes a tools/call to another server with call, such as an mcp-go
 // client's CallTool. Under [RelayMiddleware] it declares URL mode elicitation
 // to the called server, sends the caller's answer on the retry of the call
 // that asked, and records a URL elicitation the called server answers with.
 // A result that needs input is returned as an error wrapping
 // [ErrURLInputRequired]; others are returned as call returns them.
-func CallTool(ctx context.Context, req mcp.CallToolRequest, call func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, error) {
+func RelayCall(ctx context.Context, req mcp.CallToolRequest, call func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, error) {
 	r, _ := ctx.Value(relayContextKey{}).(*relay)
 	var target string
 	if r != nil {
@@ -130,11 +140,11 @@ func CallTool(ctx context.Context, req mcp.CallToolRequest, call func(context.Co
 	return nil, fmt.Errorf("%w: %s Open %s and then retry", ErrURLInputRequired, relayed.message, relayed.url)
 }
 
-// Pending returns an error wrapping [ErrURLInputRequired] when a call made
-// with [CallTool] on ctx recorded a URL elicitation for the caller, and nil
+// PendingInput returns an error wrapping [ErrURLInputRequired] when a call
+// made with [RelayCall] on ctx recorded a URL elicitation for the caller, and nil
 // otherwise. A tool calls it before effects, so the caller completes the URL
 // interaction first.
-func Pending(ctx context.Context) error {
+func PendingInput(ctx context.Context) error {
 	r, _ := ctx.Value(relayContextKey{}).(*relay)
 	if r == nil {
 		return nil
@@ -146,7 +156,7 @@ func Pending(ctx context.Context) error {
 	return fmt.Errorf("%w; nothing was changed, complete the URL interaction before retrying: %s Open %s", ErrURLInputRequired, p.relayed.message, p.relayed.url)
 }
 
-// urlCapability is what CallTool declares to the called server under
+// urlCapability is what RelayCall declares to the called server under
 // RelayMiddleware.
 var urlCapability = mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapability{URL: &struct{}{}}}
 

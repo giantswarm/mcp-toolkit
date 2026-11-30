@@ -36,14 +36,14 @@
 //	res, err := elicitor.Elicit(ctx, req, user, params, state)
 //
 // A server that calls other MCP servers on its caller's behalf relays their
-// URL elicitations with [RelayMiddleware] on the server and [CallTool] for
+// URL elicitations with [RelayMiddleware] on the server and [RelayCall] for
 // each outgoing call:
 //
 //	s := server.NewMCPServer("name", "version",
 //		server.WithToolHandlerMiddleware(mcpgo.RelayMiddleware(elicitor, handler.UserInfoFromContext)),
 //	)
 //	...
-//	res, err := mcpgo.CallTool(ctx, req, downstream.CallTool)
+//	res, err := mcpgo.RelayCall(ctx, req, downstream.CallTool)
 //
 // The package does not make the URL safe on its own. The server behind the
 // URL binds its flow to the person the elicitation was issued to and checks
