@@ -1,0 +1,46 @@
+# Third-party modules the root module may link. The root module depends on
+# the standard library, both MCP SDKs and the OpenTelemetry API.
+
+# MCP SDKs and their dependencies.
+github.com/mark3labs/mcp-go
+github.com/modelcontextprotocol/go-sdk
+github.com/google/jsonschema-go
+github.com/google/uuid
+github.com/santhosh-tekuri/jsonschema/v6
+github.com/segmentio/asm
+github.com/segmentio/encoding
+github.com/spf13/cast
+github.com/yosida95/uritemplate/v3
+golang.org/x/oauth2
+golang.org/x/sync
+golang.org/x/sys
+golang.org/x/text
+golang.org/x/time
+
+# OpenTelemetry API and its dependencies.
+go.opentelemetry.io/otel
+go.opentelemetry.io/otel/log
+go.opentelemetry.io/otel/metric
+go.opentelemetry.io/otel/trace
+go.opentelemetry.io/auto/sdk
+github.com/cespare/xxhash/v2
+github.com/go-logr/logr
+github.com/go-logr/stdr
+
+# Linked only by the deprecated logging, metrics and tracing packages and
+# internal/otel. These entries leave with those packages.
+go.opentelemetry.io/otel/sdk/...
+go.opentelemetry.io/otel/exporters/...
+go.opentelemetry.io/contrib/bridges/otelslog
+go.opentelemetry.io/contrib/bridges/prometheus
+go.opentelemetry.io/contrib/exporters/autoexport
+go.opentelemetry.io/proto/otlp
+github.com/beorn7/perks
+github.com/cenkalti/backoff/v5
+github.com/grpc-ecosystem/grpc-gateway/v2
+github.com/munnerz/goautoneg
+github.com/prometheus/...
+golang.org/x/net
+google.golang.org/genproto/googleapis/...
+google.golang.org/grpc
+google.golang.org/protobuf

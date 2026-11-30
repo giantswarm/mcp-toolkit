@@ -14,3 +14,7 @@ test-envtest: ## Run the k8s module tests against a real kube-apiserver with RBA
 conformance: ## Run MCP conformance checks against URL; CONFORMANCE_TOKEN and CONFORMANCE_BASELINE are optional.
 	@test -n "$(URL)" || { echo "usage: make conformance URL=https://mcp.example.com/mcp" >&2; exit 2; }
 	./conformance/run.sh "$(URL)"
+
+.PHONY: check-deps
+check-deps: ## Check every module's third-party dependencies against hack/deps and its imports of internal packages.
+	./hack/check-deps.sh
