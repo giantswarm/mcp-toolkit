@@ -15,8 +15,24 @@ func TestDescription_JoinsWithABlankLine(t *testing.T) {
 	require.Equal(t, "List pods.\n\nDetails.", d)
 }
 
-func TestSummary_Refusals(t *testing.T) {
+func TestDescription_EmptyDetailsLeaveTheSummary(t *testing.T) {
+	d, err := tooldesc.Description("List pods.", "  ")
+	require.NoError(t, err)
+	require.Equal(t, "List pods.", d)
+}
+
+func TestSummary_FitsExactlySummaryMax(t *testing.T) {
 	require.NoError(t, tooldesc.Summary(strings.Repeat("é", tooldesc.SummaryMax)))
-	require.Error(t, tooldesc.Summary(strings.Repeat("x", tooldesc.SummaryMax+1)))
-	require.Error(t, tooldesc.Summary("List pods.\nAnd more."))
+}
+
+func TestSummary_Refusals(t *testing.T) {
+	for name, summary := range map[string]string{
+		"empty":     " ",
+		"two lines": "List pods.\nAnd more.",
+		"too long":  strings.Repeat("x", tooldesc.SummaryMax+1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Error(t, tooldesc.Summary(summary))
+		})
+	}
 }

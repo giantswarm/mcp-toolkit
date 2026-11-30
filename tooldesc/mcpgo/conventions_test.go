@@ -8,6 +8,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/require"
 
+	"github.com/giantswarm/mcp-toolkit/tooldesc"
 	"github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 )
 
@@ -40,7 +41,7 @@ func listPods(opts ...mcp.ToolOption) mcp.Tool {
 }
 
 func TestCheckConventions_PassesAConformingTool(t *testing.T) {
-	require.NoError(t, mcpgo.CheckConventions([]mcp.Tool{listPods()}, mcpgo.Conventions{}))
+	require.NoError(t, mcpgo.CheckConventions([]mcp.Tool{listPods()}, tooldesc.Conventions{}))
 }
 
 func TestCheckConventions_ReportsEveryViolationInNameOrder(t *testing.T) {
@@ -53,7 +54,7 @@ func TestCheckConventions_ReportsEveryViolationInNameOrder(t *testing.T) {
 			mcp.WithReadOnlyHintAnnotation(true),
 		),
 	}
-	err := mcpgo.CheckConventions(tools, mcpgo.Conventions{})
+	err := mcpgo.CheckConventions(tools, tooldesc.Conventions{})
 	require.EqualError(t, err, strings.Join([]string{
 		"ListPods: convention: name is not snake_case",
 		"ListPods: convention: argument dry_run is not camelCase",
@@ -93,13 +94,13 @@ func TestCheckConventions_Paging(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			require.EqualError(t, mcpgo.CheckConventions([]mcp.Tool{tc.tool}, mcpgo.Conventions{}), tc.want)
+			require.EqualError(t, mcpgo.CheckConventions([]mcp.Tool{tc.tool}, tooldesc.Conventions{}), tc.want)
 		})
 	}
 }
 
 func TestCheckConventions_UpstreamNamesKeepTheirNames(t *testing.T) {
-	upstream := mcpgo.Conventions{UpstreamNames: []string{"searchIssues"}}
+	upstream := tooldesc.Conventions{UpstreamNames: []string{"searchIssues"}}
 	tool := mcp.NewTool("searchIssues", mcp.WithString("per_page"), mcp.WithOutputSchema[pod](), readOnly())
 	require.NoError(t, mcpgo.CheckConventions([]mcp.Tool{tool}, upstream))
 
@@ -115,12 +116,12 @@ func TestCheckConventions_RawSchemas(t *testing.T) {
 	tool.Annotations = mcp.ToolAnnotation{
 		ReadOnlyHint: new(true), DestructiveHint: new(false), IdempotentHint: new(true), OpenWorldHint: new(false),
 	}
-	require.NoError(t, mcpgo.CheckConventions([]mcp.Tool{tool}, mcpgo.Conventions{}))
+	require.NoError(t, mcpgo.CheckConventions([]mcp.Tool{tool}, tooldesc.Conventions{}))
 }
 
 func TestCheckServerConventions_ReadsTheRegisteredTools(t *testing.T) {
 	s := server.NewMCPServer("test", "0")
 	s.AddTool(listPods(), nil)
 	s.AddTool(mcp.NewTool("GetPod", mcp.WithOutputSchema[pod](), readOnly()), nil)
-	require.EqualError(t, mcpgo.CheckServerConventions(s, mcpgo.Conventions{}), "GetPod: convention: name is not snake_case")
+	require.EqualError(t, mcpgo.CheckServerConventions(s, tooldesc.Conventions{}), "GetPod: convention: name is not snake_case")
 }

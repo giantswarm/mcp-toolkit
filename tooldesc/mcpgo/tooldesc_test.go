@@ -8,39 +8,12 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/require"
 
+	"github.com/giantswarm/mcp-toolkit/tooldesc"
 	"github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 )
 
-func TestDescription_JoinsWithABlankLine(t *testing.T) {
-	d, err := mcpgo.Description(" List pods. ", " Details. ")
-	require.NoError(t, err)
-	require.Equal(t, "List pods.\n\nDetails.", d)
-}
-
-func TestDescription_EmptyDetailsLeaveTheSummary(t *testing.T) {
-	d, err := mcpgo.Description("List pods.", "  ")
-	require.NoError(t, err)
-	require.Equal(t, "List pods.", d)
-}
-
-func TestSummary_FitsExactlySummaryMax(t *testing.T) {
-	require.NoError(t, mcpgo.Summary(strings.Repeat("é", mcpgo.SummaryMax)))
-}
-
-func TestSummary_Refusals(t *testing.T) {
-	for name, summary := range map[string]string{
-		"empty":     " ",
-		"two lines": "List pods.\nAnd more.",
-		"too long":  strings.Repeat("x", mcpgo.SummaryMax+1),
-	} {
-		t.Run(name, func(t *testing.T) {
-			require.Error(t, mcpgo.Summary(summary))
-		})
-	}
-}
-
 func TestDescribe_PanicsOnARefusedSummary(t *testing.T) {
-	require.Panics(t, func() { mcpgo.Describe(strings.Repeat("x", mcpgo.SummaryMax+1), "") })
+	require.Panics(t, func() { mcpgo.Describe(strings.Repeat("x", tooldesc.SummaryMax+1), "") })
 }
 
 func TestDescribe_SetsTheDescription(t *testing.T) {
@@ -54,7 +27,7 @@ func TestCheck_PassesWithinBudget(t *testing.T) {
 			mcp.WithString("namespace", mcp.Description("The namespace."))),
 		mcp.NewTool("get_pod", mcpgo.Describe("Get one pod.", "")),
 	}
-	require.NoError(t, mcpgo.Check(tools, mcpgo.DefaultBudget))
+	require.NoError(t, mcpgo.Check(tools, tooldesc.DefaultBudget))
 }
 
 func TestCheck_ReportsEveryViolation(t *testing.T) {
@@ -65,7 +38,7 @@ func TestCheck_ReportsEveryViolation(t *testing.T) {
 			mcp.WithString("confirm", mcp.Description(strings.Repeat("y", 151)))),
 		mcp.NewTool("long", mcp.WithDescription(strings.Repeat("z", 601))),
 	}
-	err := mcpgo.Check(tools, mcpgo.DefaultBudget)
+	err := mcpgo.Check(tools, tooldesc.DefaultBudget)
 	require.Error(t, err)
 	msg := err.Error()
 	require.Contains(t, msg, "delete: starts like create")
@@ -79,13 +52,13 @@ func TestCheck_ZeroBudgetChecksTheSummaryLineOnly(t *testing.T) {
 		mcp.NewTool("a", mcp.WithDescription("Same opening for both tools, then more text.\n\n"+strings.Repeat("z", 700))),
 		mcp.NewTool("b", mcp.WithDescription("Same opening for both tools, then more text.")),
 	}
-	require.NoError(t, mcpgo.Check(tools, mcpgo.Budget{}))
+	require.NoError(t, mcpgo.Check(tools, tooldesc.Budget{}))
 }
 
 func TestCheckServer_ReadsTheRegisteredTools(t *testing.T) {
 	s := server.NewMCPServer("test", "0")
 	s.AddTool(mcp.NewTool("long", mcp.WithDescription(strings.Repeat("z", 121))), nil)
-	require.ErrorContains(t, mcpgo.CheckServer(s, mcpgo.Budget{}), "long: first line is 121 runes")
+	require.ErrorContains(t, mcpgo.CheckServer(s, tooldesc.Budget{}), "long: first line is 121 runes")
 }
 
 func TestCheck_OrdersViolationsByToolName(t *testing.T) {
@@ -95,7 +68,7 @@ func TestCheck_OrdersViolationsByToolName(t *testing.T) {
 		mcp.NewTool("alpha", mcp.WithDescription(long+"b")),
 		mcp.NewTool("mid", mcp.WithDescription(long+"c")),
 	}
-	err := mcpgo.Check(tools, mcpgo.Budget{})
+	err := mcpgo.Check(tools, tooldesc.Budget{})
 	require.EqualError(t, err, strings.Join([]string{
 		"alpha: first line is 122 runes, over 120",
 		"mid: first line is 122 runes, over 120",
@@ -106,7 +79,7 @@ func TestCheck_OrdersViolationsByToolName(t *testing.T) {
 func TestCheck_EmptyFirstLine(t *testing.T) {
 	for name, d := range map[string]string{"no description": "", "leading newline": "\nDelete a repository."} {
 		t.Run(name, func(t *testing.T) {
-			err := mcpgo.Check([]mcp.Tool{mcp.NewTool("delete_repo", mcp.WithDescription(d))}, mcpgo.Budget{})
+			err := mcpgo.Check([]mcp.Tool{mcp.NewTool("delete_repo", mcp.WithDescription(d))}, tooldesc.Budget{})
 			require.ErrorContains(t, err, "delete_repo: first line is empty")
 		})
 	}
@@ -117,7 +90,7 @@ func TestCheck_ShortIdenticalDescriptionsShareThePrefix(t *testing.T) {
 		mcp.NewTool("a", mcp.WithDescription("Read-only. List the things.")),
 		mcp.NewTool("b", mcp.WithDescription("  read-only. list the things.")),
 	}
-	require.ErrorContains(t, mcpgo.Check(tools, mcpgo.DefaultBudget), `b: starts like a: "read-only. list the things."`)
+	require.ErrorContains(t, mcpgo.Check(tools, tooldesc.DefaultBudget), `b: starts like a: "read-only. list the things."`)
 }
 
 func TestCheck_ShortSharedOpeningIsAllowed(t *testing.T) {
@@ -125,7 +98,7 @@ func TestCheck_ShortSharedOpeningIsAllowed(t *testing.T) {
 		mcp.NewTool("list_pods", mcp.WithDescription("List pods in a namespace, filtered by label and phase.")),
 		mcp.NewTool("list_nodes", mcp.WithDescription("List nodes of the cluster, with their capacity and taints.")),
 	}
-	require.NoError(t, mcpgo.Check(tools, mcpgo.DefaultBudget))
+	require.NoError(t, mcpgo.Check(tools, tooldesc.DefaultBudget))
 }
 
 func TestCheck_NestedSchemaDescriptions(t *testing.T) {
@@ -139,7 +112,7 @@ func TestCheck_NestedSchemaDescriptions(t *testing.T) {
 		})),
 		mcp.WithArray("tags", mcp.Items(long())),
 	)
-	err := mcpgo.Check([]mcp.Tool{tool}, mcpgo.DefaultBudget)
+	err := mcpgo.Check([]mcp.Tool{tool}, tooldesc.DefaultBudget)
 	require.EqualError(t, err, strings.Join([]string{
 		"update.entry.description: description is 151 runes, over 150",
 		"update.entry.lifecycle: description is 151 runes, over 150",
@@ -150,7 +123,7 @@ func TestCheck_NestedSchemaDescriptions(t *testing.T) {
 func TestCheck_RawInputSchema(t *testing.T) {
 	raw := []byte(`{"type":"object","properties":{"confirm":{"type":"string","description":"` + strings.Repeat("y", 151) + `"}}}`)
 	tool := mcp.NewToolWithRawSchema("delete", "Delete a thing.", raw)
-	require.ErrorContains(t, mcpgo.Check([]mcp.Tool{tool}, mcpgo.DefaultBudget), "delete.confirm: description is 151 runes, over 150")
+	require.ErrorContains(t, mcpgo.Check([]mcp.Tool{tool}, tooldesc.DefaultBudget), "delete.confirm: description is 151 runes, over 150")
 }
 
 type deleteArgs struct {
@@ -159,5 +132,5 @@ type deleteArgs struct {
 
 func TestCheck_TypedInputSchema(t *testing.T) {
 	tool := mcp.NewTool("delete", mcpgo.Describe("Delete a thing.", ""), mcp.WithInputSchema[deleteArgs]())
-	require.ErrorContains(t, mcpgo.Check([]mcp.Tool{tool}, mcpgo.DefaultBudget), "delete.confirm: description is")
+	require.ErrorContains(t, mcpgo.Check([]mcp.Tool{tool}, tooldesc.DefaultBudget), "delete.confirm: description is")
 }
