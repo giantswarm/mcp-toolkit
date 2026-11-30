@@ -26,4 +26,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: '**/go.sum'
       - name: Check module dependencies
+        # Modules may declare a newer go version than the root go.mod.
+        env:
+          GOTOOLCHAIN: auto
         run: make check-deps
