@@ -10,4 +10,8 @@
 // A parent-context cancel propagates unchanged: callers (or
 // upstream cancellation flows) are not masqueraded as toolkit
 // timeouts.
+//
+// Deprecated: Use [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] with
+// [github.com/giantswarm/mcp-toolkit/toolpolicy.Options], whose Timeout
+// sets the deadline.
 package timeout
