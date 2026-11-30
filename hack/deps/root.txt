@@ -26,21 +26,3 @@ go.opentelemetry.io/auto/sdk
 github.com/cespare/xxhash/v2
 github.com/go-logr/logr
 github.com/go-logr/stdr
-
-# Linked only by the deprecated logging, metrics and tracing packages and
-# internal/otel. These entries leave with those packages.
-go.opentelemetry.io/otel/sdk/...
-go.opentelemetry.io/otel/exporters/...
-go.opentelemetry.io/contrib/bridges/otelslog
-go.opentelemetry.io/contrib/bridges/prometheus
-go.opentelemetry.io/contrib/exporters/autoexport
-go.opentelemetry.io/proto/otlp
-github.com/beorn7/perks
-github.com/cenkalti/backoff/v5
-github.com/grpc-ecosystem/grpc-gateway/v2
-github.com/munnerz/goautoneg
-github.com/prometheus/...
-golang.org/x/net
-google.golang.org/genproto/googleapis/...
-google.golang.org/grpc
-google.golang.org/protobuf

@@ -55,10 +55,10 @@ Each nested module is released on its own, with tags such as
 
 ## Moved packages
 
-The old paths keep working for one minor release after a move. Their
-identifiers forward to the new ones and are marked deprecated, so
-`staticcheck` and `golangci-lint` report each use. A later release removes
-them.
+A moved path keeps working for one minor release: its identifiers forward
+to the new ones and are marked deprecated, so `staticcheck` and
+`golangci-lint` report each use. The next minor release removes it.
+v0.15.0 moved the paths below and v0.16.0 removed the old ones.
 
 | Old path | New path |
 |---|---|
@@ -71,10 +71,6 @@ them.
 | `logging`, `metrics`, `tracing` | `telemetry/logging`, `telemetry/metrics`, `telemetry/tracing` in the `telemetry` module |
 | `urlelicitation`: `Elicitor`, `New`, `Option`, `WithTTL`, `WithExpired`, `Result`, `RequestBinding`, `SupportsURL`; `FromInputRequired`, `Relayed`, `Retry`, `RelayKey` | `urlelicitation/mcpgo` or `urlelicitation/gosdk`: the same names; the relay is `RelayMiddleware` (mcp-go) or `RelayHandler` (go-sdk) with `RelayCall` and `PendingInput`. `urlelicitation.Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse` and `ErrURLInputRequired` stay in `urlelicitation`. |
 | `middleware/timeout`, `middleware/responsecap` | `toolpolicy/mcpgo` with `toolpolicy.Options`; set `MaxResultBytes: 128 << 10` to keep responsecap's default limit, since zero disables the limit |
-
-The root `logging`, `metrics` and `tracing` packages are frozen copies, not
-forwarders: the root module does not depend on the `telemetry` module. Fixes
-land in `telemetry` only.
 
 Most moves are an import path change. For `tooldesctest`:
 

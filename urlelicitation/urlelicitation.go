@@ -11,9 +11,6 @@
 //
 // Both use the values declared here, so errors.Is matches an error from
 // either against the same variable.
-//
-// The package also holds an mcp-go elicitor, [Elicitor], and its relay
-// helpers. They are deprecated in favour of the mcpgo package.
 package urlelicitation
 
 import (

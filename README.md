@@ -38,7 +38,7 @@ Successful patterns from this module are upstream candidates for `mark3labs/mcp-
 | [`k8s`](./k8s) (`k8s` module) | Caller-bound client-go clients and SelfSubjectAccessReviews, with explicit transport wrappers and expiry-aware caching. |
 | [`openapi`](./openapi) (`openapi` module) | A REST API whose OpenAPI 3.1 document, request validation and RFC 9457 problem details come from each operation's Go types, through huma on the standard `ServeMux`; `openapitest` keeps the committed `api/openapi.yaml` current. |
 
-Deprecated paths, kept for one minor release: `middleware/mcpgo` and `middleware/gosdk` (now `toolpolicy/mcpgo` and `toolpolicy/gosdk`), the mcp-go functions of `tooldesc` and `brand` (now in `tooldesc/mcpgo` and `brand/mcpgo`), `tooldesctest.AssertDoc` and `AssertServerDoc` (now `AssertDocFile`), `logging`, `metrics` and `tracing` (now in the `telemetry` module), and the older `middleware/timeout` and `middleware/responsecap` (replaced by `toolpolicy/mcpgo`).
+v0.16.0 removed the paths that v0.15.0 deprecated. To upgrade from an older release, see [moved packages](./docs/package-layout.md#moved-packages).
 
 Conventions consumer MCP servers should follow are documented in [`docs/conventions.md`](./docs/conventions.md) — the paginated tool-result shape (`{ items, nextCursor }`), tool and argument names, annotations and output schemas, and what goes into a tool description.
 
@@ -66,7 +66,7 @@ s := mcpserver.NewMCPServer("my-mcp", "1.0.0",
 
 [`docs/kubernetes.md`](./docs/kubernetes.md) shows these packages together with the optional `k8s` module, so tools call Kubernetes with the caller's own token.
 
-For the official SDK, wrap each native handler with `toolpolicy/gosdk.New(options)` before `Server.AddTool`. `Timeout == 0` selects 30 seconds; negative disables it. Nonpositive `MaxResultBytes` disables the limit. Applications whose existing configuration uses zero to disable timeouts translate it to a negative duration. Both adapters distinguish parent cancellation from their own deadline and leave native SDK spans intact. The older `middleware/timeout` and text-only `middleware/responsecap` are deprecated: `toolpolicy/mcpgo` replaces both, and `MaxResultBytes: 128 << 10` keeps responsecap's default limit.
+For the official SDK, wrap each native handler with `toolpolicy/gosdk.New(options)` before `Server.AddTool`. `Timeout == 0` selects 30 seconds; negative disables it. Nonpositive `MaxResultBytes` disables the limit. Applications whose existing configuration uses zero to disable timeouts translate it to a negative duration. Both adapters distinguish parent cancellation from their own deadline and leave native SDK spans intact.
 
 The OTel signal `Init` helpers of the `telemetry` module, `tracing.Init`,
 `metrics.Init` and `logging.Init`, share a functional-options API. The common shape is

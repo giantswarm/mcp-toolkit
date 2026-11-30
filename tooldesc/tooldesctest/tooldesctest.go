@@ -26,48 +26,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 )
 
 // UpdateEnv is the environment variable that makes the assertions write the
 // page instead of only comparing it.
 const UpdateEnv = "TOOLS_DOC_UPDATE"
-
-// AssertServerDoc is [AssertDoc] over the tools registered on s with AddTool
-// or AddTools.
-//
-// Deprecated: Use [AssertDocFile] with
-// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderServerDoc].
-func AssertServerDoc(t testing.TB, s *server.MCPServer, header, path string) {
-	t.Helper()
-	page, err := mcpgo.RenderServerDoc(s, header)
-	assertRendered(t, path, page, err)
-}
-
-// AssertDoc fails t unless the file at path holds the page
-// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc] renders for
-// tools and header. With [UpdateEnv] set it writes the page first.
-//
-// Deprecated: Use [AssertDocFile] with
-// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc].
-func AssertDoc(t testing.TB, tools []mcp.Tool, header, path string) {
-	t.Helper()
-	page, err := mcpgo.RenderDoc(tools, header)
-	assertRendered(t, path, page, err)
-}
-
-func assertRendered(t testing.TB, path, page string, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatalf("render %s: %v", path, err)
-		return
-	}
-	AssertDocFile(t, path, page)
-}
 
 // AssertDocFile fails t unless the file at path holds the rendered page, and
 // names the first line that differs. With [UpdateEnv] set it writes the page

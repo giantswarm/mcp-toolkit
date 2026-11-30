@@ -8,26 +8,6 @@ import (
 	"github.com/giantswarm/mcp-toolkit/tooldesc"
 )
 
-// SummaryMax is the first-line discovery budget in runes.
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.SummaryMax].
-const SummaryMax = tooldesc.SummaryMax
-
-// Budget limits tool and parameter descriptions.
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.Budget].
-type Budget = tooldesc.Budget
-
-// DefaultBudget bounds descriptions and distinct summary prefixes.
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.DefaultBudget].
-var DefaultBudget = tooldesc.DefaultBudget
-
-// Conventions configures [CheckConventions].
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.Conventions].
-type Conventions = tooldesc.Conventions
-
 // Describe joins descriptions and panics when
 // [github.com/giantswarm/mcp-toolkit/tooldesc.Summary] refuses the summary.
 func Describe(summary, details string) string {
@@ -37,18 +17,6 @@ func Describe(summary, details string) string {
 	}
 	return description
 }
-
-// Description joins summary and details with a blank line after validation.
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.Description].
-func Description(summary, details string) (string, error) {
-	return tooldesc.Description(summary, details)
-}
-
-// Summary validates the first-line discovery budget.
-//
-// Deprecated: Use [github.com/giantswarm/mcp-toolkit/tooldesc.Summary].
-func Summary(summary string) error { return tooldesc.Summary(summary) }
 
 // Check reports all description and schema budget violations in name order.
 func Check(tools []*mcp.Tool, budget tooldesc.Budget) error {
