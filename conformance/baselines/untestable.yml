@@ -1,0 +1,11 @@
+# Checks that call a diagnostic tool only the runner's own fixture serves
+# (test_missing_capability, test_streaming_elicitation, test_logging_tool,
+# test_trigger_tool_change). Other servers do not list them, so the runner
+# reports these checks as failures or warnings. For test_trigger_tool_change
+# it misreads the spec's -32602 for an unknown tool as a mutated tool list.
+server:
+  - server-stateless:sep-2575-http-server-no-independent-requests-on-stream
+  - server-stateless:sep-2575-missing-capability-http-400
+  - server-stateless:sep-2575-server-no-log-without-loglevel
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-server-sends-tools-list-changed-on-subscription

@@ -1,0 +1,7 @@
+server:
+  # go-sdk v1.8.0 answers prompts/list without declaring the prompts
+  # capability in its discover result.
+  - server-stateless:sep-2575-server-declares-prompts-in-discover
+  # SHOULD: the stateless transport issues no session for the 2025-11-25
+  # streams to share.
+  - server-sse-multiple-streams:server-sse-multiple-streams-session

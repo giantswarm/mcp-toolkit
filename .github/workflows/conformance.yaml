@@ -1,0 +1,62 @@
+name: MCP conformance
+
+on:
+  pull_request: {}
+  merge_group: {}
+  push:
+    branches: ['main']
+
+permissions: {}
+
+concurrency:
+  group: conformance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fixture:
+    name: fixture (${{ matrix.sdk }})
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: mcpgo
+            listen: 127.0.0.1:38591
+          - sdk: gosdk
+            listen: 127.0.0.1:38592
+    env:
+      SDK: ${{ matrix.sdk }}
+      LISTEN: ${{ matrix.listen }}
+    defaults:
+      run:
+        working-directory: conformance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: conformance/go.mod
+          cache-dependency-path: conformance/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: conformance/.nvmrc
+          cache: npm
+          cache-dependency-path: conformance/package-lock.json
+      - name: Start the fixture server
+        run: |
+          go build -o "$RUNNER_TEMP/fixture" "./cmd/fixture-$SDK"
+          "$RUNNER_TEMP/fixture" -listen "$LISTEN" &
+      - name: Run the conformance scenarios
+        env:
+          CONFORMANCE_BASELINE: baselines/fixture-${{ matrix.sdk }}.yml
+          CONFORMANCE_RESULTS: ${{ runner.temp }}/results
+        run: ./run.sh "http://$LISTEN/mcp"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-${{ matrix.sdk }}
+          path: ${{ runner.temp }}/results
+          retention-days: 7

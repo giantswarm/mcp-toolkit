@@ -1,0 +1,6 @@
+server-initialize
+server-session-lifecycle
+ping
+tools-list
+server-sse-multiple-streams
+dns-rebinding-protection
