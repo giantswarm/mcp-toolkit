@@ -1,10 +1,20 @@
 // Package tooldesctest keeps a server's docs/tools.md current in its tests:
-// the page [tooldesc.RenderDoc] renders, compared with the file, and written
-// to it when the update switch is set.
+// the page an SDK adapter renders, compared with the file, and written to it
+// when the update switch is set.
+//
+// With mcp-go:
 //
 //	func TestToolsDocIsCurrent(t *testing.T) {
-//		tooldesctest.AssertServerDoc(t, newServer(), "# The tools", "../../docs/tools.md")
+//		page, err := mcpgo.RenderServerDoc(newServer(), "# The tools")
+//		require.NoError(t, err)
+//		tooldesctest.AssertFile(t, "../../docs/tools.md", page)
 //	}
+//
+// With the official Go SDK, render the tools the server registers:
+//
+//	page, err := gosdk.RenderDoc(tools, "# The tools")
+//	require.NoError(t, err)
+//	tooldesctest.AssertFile(t, "../../docs/tools.md", page)
 //
 // Run the test with TOOLS_DOC_UPDATE=1 to write the page.
 package tooldesctest
@@ -20,7 +30,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	"github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 )
 
 // UpdateEnv is the environment variable that makes the assertions write the
@@ -29,27 +39,40 @@ const UpdateEnv = "TOOLS_DOC_UPDATE"
 
 // AssertServerDoc is [AssertDoc] over the tools registered on s with AddTool
 // or AddTools.
+//
+// Deprecated: Use [AssertFile] with
+// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderServerDoc].
 func AssertServerDoc(t testing.TB, s *server.MCPServer, header, path string) {
 	t.Helper()
-	got, err := tooldesc.RenderServerDoc(s, header)
-	assertDoc(t, got, err, path)
+	page, err := mcpgo.RenderServerDoc(s, header)
+	assertRendered(t, path, page, err)
 }
 
-// AssertDoc fails t unless the file at path holds the page [tooldesc.RenderDoc]
-// renders for tools and header. With [UpdateEnv] set it writes the page
-// first.
+// AssertDoc fails t unless the file at path holds the page
+// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc] renders for
+// tools and header. With [UpdateEnv] set it writes the page first.
+//
+// Deprecated: Use [AssertFile] with
+// [github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo.RenderDoc].
 func AssertDoc(t testing.TB, tools []mcp.Tool, header, path string) {
 	t.Helper()
-	got, err := tooldesc.RenderDoc(tools, header)
-	assertDoc(t, got, err, path)
+	page, err := mcpgo.RenderDoc(tools, header)
+	assertRendered(t, path, page, err)
 }
 
-func assertDoc(t testing.TB, want string, err error, path string) {
+func assertRendered(t testing.TB, path, page string, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("render %s: %v", path, err)
 		return
 	}
+	AssertFile(t, path, page)
+}
+
+// AssertFile fails t unless the file at path holds want, and names the first
+// line that differs. With [UpdateEnv] set it writes want to path first.
+func AssertFile(t testing.TB, path, want string) {
+	t.Helper()
 	if os.Getenv(UpdateEnv) != "" {
 		if err := os.WriteFile(path, []byte(want), 0o600); err != nil {
 			t.Fatalf("write %s: %v", path, err)
