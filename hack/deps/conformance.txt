@@ -1,0 +1,28 @@
+# Third-party modules the conformance fixtures and tools may link: the root
+# module's MCP SDKs and OpenTelemetry API.
+
+# MCP SDKs and their dependencies.
+github.com/mark3labs/mcp-go
+github.com/modelcontextprotocol/go-sdk
+github.com/google/jsonschema-go
+github.com/google/uuid
+github.com/santhosh-tekuri/jsonschema/v6
+github.com/segmentio/asm
+github.com/segmentio/encoding
+github.com/spf13/cast
+github.com/yosida95/uritemplate/v3
+golang.org/x/oauth2
+golang.org/x/sync
+golang.org/x/sys
+golang.org/x/text
+golang.org/x/time
+
+# OpenTelemetry API and its dependencies.
+go.opentelemetry.io/otel
+go.opentelemetry.io/otel/log
+go.opentelemetry.io/otel/metric
+go.opentelemetry.io/otel/trace
+go.opentelemetry.io/auto/sdk
+github.com/cespare/xxhash/v2
+github.com/go-logr/logr
+github.com/go-logr/stdr

@@ -13,8 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	gopolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
 )
 
 func TestNativePolicyOverStatelessHTTP(t *testing.T) {
@@ -43,7 +43,7 @@ func TestNativePolicyOverStatelessHTTP(t *testing.T) {
 				},
 			}
 			native := mcp.NewServer(&mcp.Implementation{Name: "policy-contract", Version: "test"}, nil)
-			native.AddTool(&mcp.Tool{Name: contractTool, InputSchema: map[string]any{"type": "object"}}, gopolicy.New(options)(func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			native.AddTool(&mcp.Tool{Name: contractTool, InputSchema: map[string]any{"type": "object"}}, gosdkPolicy.New(options)(func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				_, hasDeadline := ctx.Deadline()
 				observedRequests <- observation{hasSession: request.Session != nil, hasExtra: request.Extra != nil, hasDeadline: hasDeadline, arguments: string(request.Params.Arguments)}
 				value := "native"

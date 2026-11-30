@@ -45,4 +45,6 @@
 // — and external libraries such as github.com/m-mizutani/masq cover
 // recursive struct walking. The toolkit deliberately does not pre-bake
 // either pattern.
+//
+// Deprecated: Use github.com/giantswarm/mcp-toolkit/telemetry/logging.
 package logging

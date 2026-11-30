@@ -1,0 +1,26 @@
+# Third-party modules the telemetry module may link: the OpenTelemetry API,
+# SDK, autoexport exporters and their dependencies.
+
+go.opentelemetry.io/otel/...
+go.opentelemetry.io/contrib/bridges/otelslog
+go.opentelemetry.io/contrib/bridges/prometheus
+go.opentelemetry.io/contrib/exporters/autoexport
+go.opentelemetry.io/auto/sdk
+go.opentelemetry.io/proto/otlp
+
+# Dependencies of the OpenTelemetry modules.
+github.com/beorn7/perks
+github.com/cenkalti/backoff/v5
+github.com/cespare/xxhash/v2
+github.com/go-logr/logr
+github.com/go-logr/stdr
+github.com/google/uuid
+github.com/grpc-ecosystem/grpc-gateway/v2
+github.com/munnerz/goautoneg
+github.com/prometheus/...
+golang.org/x/net
+golang.org/x/sys
+golang.org/x/text
+google.golang.org/genproto/googleapis/...
+google.golang.org/grpc
+google.golang.org/protobuf

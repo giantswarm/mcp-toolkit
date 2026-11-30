@@ -1,4 +1,4 @@
-package tooldesc_test
+package mcpgo_test
 
 import (
 	"strings"
@@ -8,7 +8,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/require"
 
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	"github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 )
 
 const (
@@ -21,16 +21,16 @@ func jsonEscape(hex string) string { return string(rune(92)) + "u" + hex }
 
 func render(t *testing.T, tools ...mcp.Tool) string {
 	t.Helper()
-	doc, err := tooldesc.RenderDoc(tools, header)
+	doc, err := mcpgo.RenderDoc(tools, header)
 	require.NoError(t, err)
 	return doc
 }
 
 func TestRenderDoc_Page(t *testing.T) {
 	doc := render(t,
-		mcp.NewTool("list_pods", tooldesc.Describe("List pods.", "Details."), mcp.WithReadOnlyHintAnnotation(true),
+		mcp.NewTool("list_pods", mcpgo.Describe("List pods.", "Details."), mcp.WithReadOnlyHintAnnotation(true),
 			mcp.WithString("namespace", mcp.Description("The namespace."))),
-		mcp.NewTool("get_pod", tooldesc.Describe("Get one pod.", ""), mcp.WithReadOnlyHintAnnotation(true)),
+		mcp.NewTool("get_pod", mcpgo.Describe("Get one pod.", ""), mcp.WithReadOnlyHintAnnotation(true)),
 	)
 	want := header + "\n\n" +
 		"| Tool | Kind |\n|---|---|\n| `get_pod` | read-only |\n| `list_pods` | read-only |\n" +
@@ -90,9 +90,9 @@ func TestRenderDoc_SameNameOrderedByDescription(t *testing.T) {
 
 func TestRenderServerDoc_ReadsTheRegisteredTools(t *testing.T) {
 	s := server.NewMCPServer("test", "0")
-	s.AddTool(mcp.NewTool("b_tool", tooldesc.Describe("B.", "")), nil)
-	s.AddTool(mcp.NewTool("a_tool", tooldesc.Describe("A.", "")), nil)
-	doc, err := tooldesc.RenderServerDoc(s, header)
+	s.AddTool(mcp.NewTool("b_tool", mcpgo.Describe("B.", "")), nil)
+	s.AddTool(mcp.NewTool("a_tool", mcpgo.Describe("A.", "")), nil)
+	doc, err := mcpgo.RenderServerDoc(s, header)
 	require.NoError(t, err)
 	require.Less(t, strings.Index(doc, "## `a_tool`"), strings.Index(doc, "## `b_tool`"))
 }

@@ -6,12 +6,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	legacy "github.com/giantswarm/mcp-toolkit/brand"
 	"github.com/giantswarm/mcp-toolkit/brand/gosdk"
+	"github.com/giantswarm/mcp-toolkit/brand/mcpgo"
 )
 
 func TestNativeIconPreservesWireRepresentation(t *testing.T) {
-	expected, err := json.Marshal(legacy.GiantSwarmIcon())
+	expected, err := json.Marshal(mcpgo.GiantSwarmIcon())
 	require.NoError(t, err)
 	actual, err := json.Marshal(gosdk.GiantSwarmIcon())
 	require.NoError(t, err)

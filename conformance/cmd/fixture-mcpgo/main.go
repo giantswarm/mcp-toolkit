@@ -12,12 +12,12 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"github.com/giantswarm/mcp-toolkit/brand"
+	brandmcpgo "github.com/giantswarm/mcp-toolkit/brand/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/conformance/internal/serve"
 	"github.com/giantswarm/mcp-toolkit/httpx"
-	policy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policymcpgo "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 type pods struct {
@@ -30,11 +30,11 @@ func main() {
 
 	s := server.NewMCPServer("conformance-mcpgo", "0.0.0",
 		server.WithToolCapabilities(false),
-		brand.WithGiantSwarmIcon(),
-		policy.New(toolpolicy.Options{MaxResultBytes: 1 << 20}),
+		brandmcpgo.WithGiantSwarmIcon(),
+		policymcpgo.New(toolpolicy.Options{MaxResultBytes: 1 << 20}),
 	)
 	s.AddTool(mcp.NewTool("list_pods",
-		tooldesc.Describe("List pods in a namespace.", ""),
+		tooldescmcpgo.Describe("List pods in a namespace.", ""),
 		mcp.WithString("namespace", mcp.Description("The namespace.")),
 		mcp.WithOutputSchema[pods](),
 		mcp.WithToolAnnotation(mcp.ToolAnnotation{

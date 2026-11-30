@@ -39,3 +39,27 @@ below. Where they differ from this block, they take precedence.
 <!-- END devctl-managed -->
 
 ## This repository
+
+### Package layout
+
+- One folder rule: `<feature>/` holds SDK-neutral code, `<feature>/mcpgo`
+  holds the code for `mark3labs/mcp-go` and `<feature>/gosdk` the code for
+  `modelcontextprotocol/go-sdk`. For example `toolpolicy`,
+  `toolpolicy/mcpgo` and `toolpolicy/gosdk`. URL elicitation for mcp-go
+  belongs in `urlelicitation/mcpgo`.
+- Both SDKs share the root module. A nested module (its own `go.mod`) is
+  only for a heavy dependency set most consumers do not use: `k8s`
+  (client-go), `openapi` (huma), `telemetry` (OpenTelemetry SDK and
+  exporters) and `conformance` (test fixtures).
+- The root module depends on the standard library, both MCP SDKs and the
+  OpenTelemetry API, nothing else heavy: no git, Kubernetes or huma
+  libraries.
+- No package imports another module's `internal/` packages, even where Go
+  allows it because the import paths share a prefix.
+- `make check-deps` enforces the last two rules against the per-module
+  allowlists in `hack/deps/`. A new third-party module goes into the
+  allowlist in the same pull request, with a reason when it is heavy.
+- Moving a package keeps the old path working for one minor release: the
+  old identifiers forward to the new ones and carry a `// Deprecated: Use
+  …` comment. Remove them in a later release. List each move in
+  `docs/package-layout.md`.

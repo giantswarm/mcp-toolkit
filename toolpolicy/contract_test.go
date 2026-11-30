@@ -17,9 +17,9 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	gopolicy "github.com/giantswarm/mcp-toolkit/middleware/gosdk"
-	legacyPolicy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	gosdkPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/gosdk"
+	mcpgoPolicy "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 type callResult struct {
@@ -54,7 +54,7 @@ func adapters() map[string]adapter {
 			var request mcpgo.CallToolRequest
 			request.Params.Name = contractTool
 			request.Params.Arguments = map[string]any{"credential": "argument-secret"}
-			server := mcpgoserver.NewMCPServer("contract", "1.0.0", legacyPolicy.New(options))
+			server := mcpgoserver.NewMCPServer("contract", "1.0.0", mcpgoPolicy.New(options))
 			server.AddTool(mcpgo.NewTool(request.Params.Name), func(ctx context.Context, _ mcpgo.CallToolRequest) (*mcpgo.CallToolResult, error) {
 				failed, err := next(ctx)
 				if err != nil {
@@ -75,7 +75,7 @@ func adapters() map[string]adapter {
 		},
 		"official Go SDK": func(ctx context.Context, options toolpolicy.Options, next func(context.Context) (bool, error)) callResult {
 			request := &gosdk.CallToolRequest{Params: &gosdk.CallToolParamsRaw{Name: contractTool, Arguments: json.RawMessage(`{"credential":"argument-secret"}`)}}
-			result, err := gopolicy.New(options)(func(ctx context.Context, _ *gosdk.CallToolRequest) (*gosdk.CallToolResult, error) {
+			result, err := gosdkPolicy.New(options)(func(ctx context.Context, _ *gosdk.CallToolRequest) (*gosdk.CallToolResult, error) {
 				failed, err := next(ctx)
 				if err != nil {
 					return nil, err

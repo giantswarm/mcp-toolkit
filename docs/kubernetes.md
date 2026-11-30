@@ -42,8 +42,8 @@ import (
 	"github.com/giantswarm/mcp-oauth/handler"
 	"github.com/giantswarm/mcp-oauth/providers"
 	"github.com/giantswarm/mcp-toolkit/k8s"
-	policy "github.com/giantswarm/mcp-toolkit/middleware/mcpgo"
 	"github.com/giantswarm/mcp-toolkit/toolpolicy"
+	policymcpgo "github.com/giantswarm/mcp-toolkit/toolpolicy/mcpgo"
 )
 
 // user is the user mcp-oauth validated, or nil.
@@ -74,7 +74,7 @@ func newServer(base *rest.Config, application kubernetes.Interface, logger *slog
 		return nil, err
 	}
 	s := mcpserver.NewMCPServer("my-mcp", "1.0.0",
-		policy.New(toolpolicy.Options{MaxResultBytes: 128 << 10, Logger: logger, User: user}),
+		policymcpgo.New(toolpolicy.Options{MaxResultBytes: 128 << 10, Logger: logger, User: user}),
 	)
 
 	// The user's own RBAC governs the read.
