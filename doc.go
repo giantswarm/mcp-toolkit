@@ -22,9 +22,11 @@
 //     data URI; [github.com/giantswarm/mcp-toolkit/brand/mcpgo] and
 //     [github.com/giantswarm/mcp-toolkit/brand/gosdk] set it as the server's
 //     MCP icon
-//   - [github.com/giantswarm/mcp-toolkit/urlelicitation]: MCP URL mode
-//     elicitation and its relay from a called server, for mcp-go; its target
-//     path is urlelicitation/mcpgo
+//   - [github.com/giantswarm/mcp-toolkit/urlelicitation]: the SDK-neutral
+//     Sealer and errors for MCP URL mode elicitation;
+//     [github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo] and
+//     [github.com/giantswarm/mcp-toolkit/urlelicitation/gosdk] elicit and
+//     relay elicitations from a called server
 //   - [github.com/giantswarm/mcp-toolkit/health] and
 //     [github.com/giantswarm/mcp-toolkit/httpx]: liveness and readiness
 //     handlers, graceful shutdown, problem details and origin protection

@@ -45,8 +45,8 @@ below. Where they differ from this block, they take precedence.
 - One folder rule: `<feature>/` holds SDK-neutral code, `<feature>/mcpgo`
   holds the code for `mark3labs/mcp-go` and `<feature>/gosdk` the code for
   `modelcontextprotocol/go-sdk`. For example `toolpolicy`,
-  `toolpolicy/mcpgo` and `toolpolicy/gosdk`. URL elicitation for mcp-go
-  belongs in `urlelicitation/mcpgo`.
+  `toolpolicy/mcpgo` and `toolpolicy/gosdk`. Logic both SDK packages share
+  lives in `internal/<feature>`.
 - Both SDKs share the root module. A nested module (its own `go.mod`) is
   only for a heavy dependency set most consumers do not use: `k8s`
   (client-go), `openapi` (huma), `telemetry` (OpenTelemetry SDK and
