@@ -55,3 +55,14 @@ cancels request contexts, but cannot terminate handlers ignoring cancellation or
 application jobs. SDK-specific stream cleanup remains the caller's responsibility.
 The total [Kubernetes termination budget](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination-flow)
 must accommodate termination hooks, HTTP draining, jobs and telemetry cleanup.
+
+## Origin and Host checks
+
+`httpx.ProtectOrigin` refuses a browser request from another origin and, on a loopback listener, a request whose `Host` is not a loopback name: the DNS rebinding protection the MCP specification asks of local servers. Two deployments need more, and `httpx.ProtectOriginWith` takes them as an `OriginPolicy`, which `httpx.OriginPolicyFromEnv` reads from comma-separated variables:
+
+| Variable | Field | When |
+|---|---|---|
+| `MCP_ALLOWED_HOSTS` | `AllowedHosts` | A proxy in the same pod or on the same machine forwards to a loopback listener and keeps the public `Host`. Once set, every request's `Host` must be listed or loopback, on any listener. |
+| `MCP_ALLOWED_ORIGINS` | `TrustedOrigins` | A web application on another origin calls the server from the browser. |
+
+`AllowedHosts` matches like mcp-go's `server.WithAllowedHosts`, whose own loopback check refuses the same proxied requests; pass it the same list so both layers agree.
