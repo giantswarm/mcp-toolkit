@@ -24,8 +24,14 @@ import (
 //
 // The toolkit defaults run first (so caller-supplied attributes can
 // override them where the SDK respects last-write semantics): semconv
-// ServiceName/Version, then resource.WithProcess, WithOS,
+// ServiceName/Version, then the process detectors, WithOS,
 // WithContainer, WithFromEnv. Caller extras follow.
+//
+// The process detectors leave out process.owner and
+// process.command_args. The owner lookup fails without cgo when the
+// running UID has no /etc/passwd entry and $USER is unset (a scratch
+// image run as an arbitrary UID), and the command line can carry
+// secrets passed as flags.
 //
 // A partial-resource error is treated as success — the SDK returns
 // ErrPartialResource when one detector fails but others succeed, and
@@ -41,7 +47,12 @@ func Build(ctx context.Context, serviceName, serviceVersion string, extra []reso
 	}
 	opts := []resource.Option{
 		resource.WithAttributes(attrs...),
-		resource.WithProcess(),
+		resource.WithProcessPID(),
+		resource.WithProcessExecutableName(),
+		resource.WithProcessExecutablePath(),
+		resource.WithProcessRuntimeName(),
+		resource.WithProcessRuntimeVersion(),
+		resource.WithProcessRuntimeDescription(),
 		resource.WithOS(),
 		resource.WithContainer(),
 		resource.WithFromEnv(),
