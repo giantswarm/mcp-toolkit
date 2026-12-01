@@ -127,10 +127,7 @@ func initWithExporter(ctx context.Context, exp sdklog.Exporter, c config) (*slog
 		_ = exp.Shutdown(ctx)
 	}()
 
-	res, err := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
-	if err != nil {
-		return nil, nil, err
-	}
+	res := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
 
 	lp := sdklog.NewLoggerProvider(
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exp)),

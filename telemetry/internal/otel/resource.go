@@ -6,9 +6,9 @@ package otel
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
@@ -24,20 +24,16 @@ import (
 //
 // The toolkit defaults run first (so caller-supplied attributes can
 // override them where the SDK respects last-write semantics): semconv
-// ServiceName/Version, then the process detectors, WithOS,
-// WithContainer, WithFromEnv. Caller extras follow.
+// ServiceName/Version, the process detectors, WithOS, WithContainer,
+// WithFromEnv. Caller extras follow. process.command_args is not
+// detected: a command line can carry secrets passed as flags.
 //
-// The process detectors leave out process.owner and
-// process.command_args. The owner lookup fails without cgo when the
-// running UID has no /etc/passwd entry and $USER is unset (a scratch
-// image run as an arbitrary UID), and the command line can carry
-// secrets passed as flags.
-//
-// A partial-resource error is treated as success — the SDK returns
-// ErrPartialResource when one detector fails but others succeed, and
-// the partial result is still usable. Any other error is returned as
-// fmt.Errorf("otel resource: %w", err).
-func Build(ctx context.Context, serviceName, serviceVersion string, extra []resource.Option) (*resource.Resource, error) {
+// Resource attributes describe the process; none is needed to serve.
+// resource.New returns the attributes of every detector that succeeded
+// together with the errors of those that failed, so a detection error
+// goes to the OpenTelemetry error handler (otel.Handle) and the
+// resource is used as detected.
+func Build(ctx context.Context, serviceName, serviceVersion string, extra []resource.Option) *resource.Resource {
 	var attrs []attribute.KeyValue
 	if serviceName != "" {
 		attrs = append(attrs, semconv.ServiceName(serviceName))
@@ -50,6 +46,7 @@ func Build(ctx context.Context, serviceName, serviceVersion string, extra []reso
 		resource.WithProcessPID(),
 		resource.WithProcessExecutableName(),
 		resource.WithProcessExecutablePath(),
+		resource.WithProcessOwner(),
 		resource.WithProcessRuntimeName(),
 		resource.WithProcessRuntimeVersion(),
 		resource.WithProcessRuntimeDescription(),
@@ -59,8 +56,8 @@ func Build(ctx context.Context, serviceName, serviceVersion string, extra []reso
 	}
 	opts = append(opts, extra...)
 	res, err := resource.New(ctx, opts...)
-	if err != nil && !errors.Is(err, resource.ErrPartialResource) {
-		return nil, fmt.Errorf("otel resource: %w", err)
+	if err != nil {
+		otel.Handle(fmt.Errorf("otel resource: %w", err))
 	}
-	return res, nil
+	return res
 }
