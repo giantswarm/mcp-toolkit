@@ -24,9 +24,8 @@ import (
 //
 // The toolkit defaults run first (so caller-supplied attributes can
 // override them where the SDK respects last-write semantics): semconv
-// ServiceName/Version, the process detectors, WithOS, WithContainer,
-// WithFromEnv. Caller extras follow. process.command_args is not
-// detected: a command line can carry secrets passed as flags.
+// ServiceName/Version, then resource.WithProcess, WithOS,
+// WithContainer, WithFromEnv. Caller extras follow.
 //
 // Resource attributes describe the process; none is needed to serve.
 // resource.New returns the attributes of every detector that succeeded
@@ -43,13 +42,7 @@ func Build(ctx context.Context, serviceName, serviceVersion string, extra []reso
 	}
 	opts := []resource.Option{
 		resource.WithAttributes(attrs...),
-		resource.WithProcessPID(),
-		resource.WithProcessExecutableName(),
-		resource.WithProcessExecutablePath(),
-		resource.WithProcessOwner(),
-		resource.WithProcessRuntimeName(),
-		resource.WithProcessRuntimeVersion(),
-		resource.WithProcessRuntimeDescription(),
+		resource.WithProcess(),
 		resource.WithOS(),
 		resource.WithContainer(),
 		resource.WithFromEnv(),

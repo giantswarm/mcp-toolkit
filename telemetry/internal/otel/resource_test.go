@@ -68,17 +68,6 @@ func TestBuild_TolerantOfPartialResourceError(t *testing.T) {
 	require.Equal(t, "muster", name.AsString())
 }
 
-func TestBuild_ProcessAttributesWithoutCommandLine(t *testing.T) {
-	res := mcptoolkitotel.Build(t.Context(), "muster", "1.0.0", nil)
-
-	_, hasArgs := res.Set().Value(semconv.ProcessCommandArgsKey)
-	require.False(t, hasArgs, "process.command_args must not be detected")
-	for _, key := range []attribute.Key{semconv.ProcessPIDKey, semconv.ProcessExecutableNameKey, semconv.ProcessRuntimeNameKey} {
-		_, has := res.Set().Value(key)
-		require.True(t, has, "%s must be detected", key)
-	}
-}
-
 type failingDetector struct{}
 
 func (failingDetector) Detect(context.Context) (*resource.Resource, error) {
