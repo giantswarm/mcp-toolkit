@@ -34,8 +34,8 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-	authorizationv1 "k8s.io/api/authorization/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apiserver/pkg/authorization/authorizer"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
@@ -107,11 +107,10 @@ func newServer(base *rest.Config, application kubernetes.Interface, logger *slog
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
-			allowed, err := k8s.ReviewAccess(ctx, clients.Clientset, authorizationv1.ResourceAttributes{
-				Verb: "get", Version: "v1", Resource: "configmaps", Namespace: namespace, Name: "settings",
-			})
-			if err != nil || !allowed {
-				return mcp.NewToolResultError("not allowed"), nil
+			if err := k8s.RequireAllowed(ctx, clients.Authorizer(), authorizer.AttributesRecord{
+				Verb: "get", APIVersion: "v1", Resource: "configmaps", Namespace: namespace, Name: "settings", ResourceRequest: true,
+			}); err != nil {
+				return mcp.NewToolResultError(err.Error()), nil
 			}
 			settings, err := application.CoreV1().ConfigMaps(namespace).Get(ctx, "settings", metav1.GetOptions{})
 			if err != nil {
@@ -126,7 +125,9 @@ func newServer(base *rest.Config, application kubernetes.Interface, logger *slog
 
 `list_pods` sends the separately obtained provider ID token, so Kubernetes enforces the caller's RBAC on the read.
 `get_settings` reads with an application client, so it first asks Kubernetes with
-`ReviewAccess` whether the user may read the same object, and fails closed on any review error.
+`RequireAllowed` and the user's `Authorizer` whether the user may read the same object.
+Only an Allow decision passes; a refusal is a Forbidden error and a failed review is an error.
+To filter a list the application reads, use `AuthorizedNamespaces` with `list` attributes.
 Its log line names the user under `user`, using the same projection as the audit record. `ForToken`
 refuses a missing token before any request is made. The module never falls back to the
 application's credentials.

@@ -21,7 +21,7 @@ func TestAccessReviewUsesCallerAndFailsClosed(t *testing.T) {
 		contradictoryReview   = "contradictory"
 		evaluationErrorReview = "evaluation error"
 	)
-	for _, name := range []string{allowedReview, "denied", evaluationErrorReview, contradictoryReview, apiError} {
+	for _, name := range []string{allowedReview, denied, evaluationErrorReview, contradictoryReview, apiError} {
 		t.Run(name, func(t *testing.T) {
 			attributes := authorizationv1.ResourceAttributes{Verb: verbGet, Group: "", Version: "v1", Resource: configMaps, Namespace: "default", Name: "configuration"}
 			api := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -44,7 +44,7 @@ func TestAccessReviewUsesCallerAndFailsClosed(t *testing.T) {
 					return
 				}
 				review.Status.Allowed = name == allowedReview || name == evaluationErrorReview || name == contradictoryReview
-				review.Status.Denied = name == "denied" || name == contradictoryReview
+				review.Status.Denied = name == denied || name == contradictoryReview
 				if name == evaluationErrorReview {
 					review.Status.EvaluationError = "policy unavailable"
 				}
@@ -57,12 +57,12 @@ func TestAccessReviewUsesCallerAndFailsClosed(t *testing.T) {
 			clients, err := cache.ForToken("caller-token")
 			require.NoError(t, err)
 			allowed, err := ReviewAccess(t.Context(), clients.Clientset, attributes)
-			if name == apiError || name == evaluationErrorReview {
+			if name == apiError || name == contradictoryReview {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
 			}
-			require.Equal(t, name == allowedReview, allowed)
+			require.Equal(t, name == allowedReview || name == evaluationErrorReview, allowed)
 		})
 	}
 	allowed, err := ReviewAccess(t.Context(), nil, authorizationv1.ResourceAttributes{})

@@ -16,10 +16,28 @@ Expiry parsing controls caching only. Expired tokens still reach Kubernetes
 unchanged, where authentication is enforced. Application clients are selected
 explicitly by the consumer and are outside this module.
 
-`ReviewAccess` asks Kubernetes for a SelfSubjectAccessReview through the
-supplied caller client. It returns false for denied or contradictory decisions
-and errors for failed or unevaluable reviews. Consumers filter application-owned
-reads on this result and retain their own public error representations.
+`Clients.Authorizer` returns an upstream `authorizer.Authorizer`
+(`k8s.io/apiserver/pkg/authorization/authorizer`) that decides for the
+identity the clients authenticate as, through a SelfSubjectAccessReview: the
+caller, for clients from `ForToken`. It refuses attributes that name a user,
+does not send field or label selectors (the decision is for the broader
+request), times each review out after 5 seconds and caches nothing.
+`ReviewDecision` maps a review status to a decision as the API server maps a
+webhook authorizer's answer.
+
+Decisions follow the API server: only Allow passes. Deny and NoOpinion refuse.
+An evaluation error beside Allow is logged and does not refuse.
+
+- `RequireAllowed` passes when every decision is Allow. Refusals are joined
+  Forbidden errors (`apierrors.IsForbidden` holds); a failed review is returned
+  as a failure, not a refusal.
+- `AuthorizedNamespaces` decides once cluster-wide, then once per namespace
+  with bounded concurrency, and returns a `NamespaceScope`. Use it to filter
+  what the application lists with its own client.
+
+Functions accept `authorizer.UnconditionalAuthorizer`, so any upstream
+authorizer works. `ReviewAccess` is deprecated and removed in the next minor
+release.
 
 Run checks independently with `GOWORK=off go test -race ./...`. The tests in
 `envtest_test.go` skip unless `KUBEBUILDER_ASSETS` is set, and always with
