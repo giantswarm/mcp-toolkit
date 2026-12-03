@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -17,6 +18,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apiserver/pkg/authentication/user"
+	"k8s.io/apiserver/pkg/authorization/authorizer"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -24,6 +27,8 @@ import (
 
 const (
 	envtestNamespace   = "callers"
+	openNamespace      = "open"
+	verbList           = "list"
 	readerName         = "reader"
 	nobodyName         = "nobody"
 	verbGet            = "get"
@@ -78,7 +83,8 @@ func requireAPIServer(t *testing.T) *envtestCluster {
 
 // provisionCallers creates two ServiceAccounts and returns TokenRequest tokens
 // for them. reader may get ConfigMaps in envtestNamespace and widgets in
-// undeclaredGroup, which has no CRD. nobody has no grants.
+// undeclaredGroup, which has no CRD. nobody has no grants of its own. Every
+// authenticated caller may list ConfigMaps in openNamespace.
 func provisionCallers(ctx context.Context, admin *rest.Config) (*envtestCluster, error) {
 	client, err := kubernetes.NewForConfig(admin)
 	if err != nil {
@@ -88,6 +94,22 @@ func provisionCallers(ctx context.Context, admin *rest.Config) (*envtestCluster,
 		return nil, err
 	}
 	if _, err := client.CoreV1().ConfigMaps(envtestNamespace).Create(ctx, &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: configMapName}}, metav1.CreateOptions{}); err != nil {
+		return nil, err
+	}
+	if _, err := client.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: openNamespace}}, metav1.CreateOptions{}); err != nil {
+		return nil, err
+	}
+	if _, err := client.RbacV1().Roles(openNamespace).Create(ctx, &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{Name: verbList},
+		Rules:      []rbacv1.PolicyRule{{Verbs: []string{verbList}, APIGroups: []string{""}, Resources: []string{configMaps}}},
+	}, metav1.CreateOptions{}); err != nil {
+		return nil, err
+	}
+	if _, err := client.RbacV1().RoleBindings(openNamespace).Create(ctx, &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: verbList},
+		RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: verbList},
+		Subjects:   []rbacv1.Subject{{Kind: rbacv1.GroupKind, APIGroup: rbacv1.GroupName, Name: user.AllAuthenticated}},
+	}, metav1.CreateOptions{}); err != nil {
 		return nil, err
 	}
 	reader := rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: readerName, Namespace: envtestNamespace}
@@ -131,38 +153,53 @@ func provisionCallers(ctx context.Context, admin *rest.Config) (*envtestCluster,
 		}
 		*token = request.Status.Token
 	}
-	return cluster, waitForGrants(ctx, admin, cluster.readerToken)
+	return cluster, waitForGrants(ctx, admin, cluster.readerToken, cluster.nobodyToken)
 }
 
 // waitForGrants waits until the RBAC authorizer's informers observe the
-// reader bindings, so tests do not race policy propagation.
-func waitForGrants(ctx context.Context, admin *rest.Config, token string) error {
+// bindings, so tests do not race policy propagation.
+func waitForGrants(ctx context.Context, admin *rest.Config, readerToken, nobodyToken string) error {
 	users, err := NewUserClients(admin, nil)
 	if err != nil {
 		return err
 	}
-	clients, err := users.ForToken(token)
+	reader, err := users.ForToken(readerToken)
+	if err != nil {
+		return err
+	}
+	nobody, err := users.ForToken(nobodyToken)
 	if err != nil {
 		return err
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		namespaced, err := ReviewAccess(ctx, clients.Clientset, configMapAccess())
-		if err != nil {
-			return err
-		}
-		clusterWide, err := ReviewAccess(ctx, clients.Clientset, widgetAccess())
-		if err != nil {
-			return err
-		}
-		if namespaced && clusterWide {
+		readerErr := RequireAllowed(ctx, reader.Authorizer(), configMapAttributes(), widgetAttributes())
+		nobodyErr := RequireAllowed(ctx, nobody.Authorizer(), openListAttributes())
+		if readerErr == nil && nobodyErr == nil {
 			return nil
 		}
+		for _, err := range []error{readerErr, nobodyErr} {
+			if err != nil && !apierrors.IsForbidden(err) {
+				return err
+			}
+		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("reader grants not observed by the RBAC authorizer")
+			return fmt.Errorf("grants not observed by the RBAC authorizer: %w", errors.Join(readerErr, nobodyErr))
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+func configMapAttributes() authorizer.AttributesRecord {
+	return authorizer.AttributesRecord{Verb: verbGet, APIVersion: "v1", Resource: configMaps, Namespace: envtestNamespace, Name: configMapName, ResourceRequest: true}
+}
+
+func widgetAttributes() authorizer.AttributesRecord {
+	return authorizer.AttributesRecord{Verb: verbGet, APIGroup: undeclaredGroup, APIVersion: "v1", Resource: undeclaredResource, Name: "anything", ResourceRequest: true}
+}
+
+func openListAttributes() authorizer.AttributesRecord {
+	return authorizer.AttributesRecord{Verb: verbList, APIVersion: "v1", Resource: configMaps, Namespace: openNamespace, ResourceRequest: true}
 }
 
 func configMapAccess() authorizationv1.ResourceAttributes {
@@ -251,6 +288,54 @@ func TestEnvtestReviewAccess(t *testing.T) {
 			allowed, err := ReviewAccess(t.Context(), clients.Clientset, test.attributes)
 			require.NoError(t, err)
 			require.Equal(t, test.allowed, allowed)
+		})
+	}
+}
+
+func TestEnvtestRequireAllowed(t *testing.T) {
+	cluster := requireAPIServer(t)
+	for _, test := range []struct {
+		name       string
+		token      string
+		attributes []authorizer.Attributes
+		allowed    bool
+	}{
+		{name: "granted", token: cluster.readerToken, attributes: []authorizer.Attributes{configMapAttributes(), widgetAttributes()}, allowed: true},
+		{name: "granted to every authenticated caller", token: cluster.nobodyToken, attributes: []authorizer.Attributes{openListAttributes()}, allowed: true},
+		{name: "not granted", token: cluster.nobodyToken, attributes: []authorizer.Attributes{configMapAttributes()}},
+		{name: "one of several not granted", token: cluster.readerToken, attributes: []authorizer.Attributes{configMapAttributes(), authorizer.AttributesRecord{Verb: verbDelete, APIVersion: "v1", Resource: configMaps, Namespace: envtestNamespace, Name: configMapName, ResourceRequest: true}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			clients := callerClients(t, cluster, test.token)
+			err := RequireAllowed(t.Context(), clients.Authorizer(), test.attributes...)
+			if test.allowed {
+				require.NoError(t, err)
+				return
+			}
+			require.True(t, apierrors.IsForbidden(err), "want a refusal: %v", err)
+		})
+	}
+}
+
+func TestEnvtestAuthorizedNamespaces(t *testing.T) {
+	cluster := requireAPIServer(t)
+	namespaces := []string{envtestNamespace, openNamespace, "absent"}
+	for _, test := range []struct {
+		name       string
+		token      string
+		attributes authorizer.AttributesRecord
+		scope      NamespaceScope
+	}{
+		{name: "cluster-wide grant", token: cluster.readerToken, attributes: widgetAttributes(), scope: NamespaceScope{All: true}},
+		{name: "namespaced grant", token: cluster.readerToken, attributes: configMapAttributes(), scope: NamespaceScope{Namespaces: []string{envtestNamespace}}},
+		{name: "grant to every authenticated caller", token: cluster.nobodyToken, attributes: openListAttributes(), scope: NamespaceScope{Namespaces: []string{openNamespace}}},
+		{name: "no grant", token: cluster.nobodyToken, attributes: configMapAttributes()},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			clients := callerClients(t, cluster, test.token)
+			scope, err := AuthorizedNamespaces(t.Context(), clients.Authorizer(), test.attributes, namespaces)
+			require.NoError(t, err)
+			require.Equal(t, test.scope, scope)
 		})
 	}
 }
