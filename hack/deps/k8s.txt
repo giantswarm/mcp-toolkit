@@ -1,8 +1,10 @@
-# Third-party modules the k8s module may link: client-go and its
-# dependencies.
+# Third-party modules the k8s module may link: client-go, the authorizer
+# interface of k8s.io/apiserver (pkg/authorization/authorizer and
+# pkg/authentication/user only), and their dependencies.
 
 k8s.io/api
 k8s.io/apimachinery
+k8s.io/apiserver
 k8s.io/client-go
 k8s.io/klog/v2
 k8s.io/kube-openapi
