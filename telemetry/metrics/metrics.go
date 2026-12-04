@@ -131,10 +131,7 @@ func initWithReader(ctx context.Context, reader sdkmetric.Reader, c config) (Shu
 		_ = reader.Shutdown(ctx)
 	}()
 
-	res, err := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
-	if err != nil {
-		return nil, err
-	}
+	res := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
 
 	// Explicit pin: TraceBasedFilter is the SDK default at v1.43.0,
 	// but the godoc on WithExemplarFilter reads "SampledFilter".

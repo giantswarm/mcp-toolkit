@@ -40,36 +40,6 @@ func newServer() *server.MCPServer {
 	return s
 }
 
-func TestAssertServerDoc_WritesThenPasses(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tools.md")
-	t.Setenv(tooldesctest.UpdateEnv, "1")
-	tooldesctest.AssertServerDoc(t, newServer(), header, path)
-	want, err := mcpgo.RenderServerDoc(newServer(), header)
-	require.NoError(t, err)
-	got, err := os.ReadFile(filepath.Clean(path))
-	require.NoError(t, err)
-	require.Equal(t, want, string(got))
-
-	t.Setenv(tooldesctest.UpdateEnv, "")
-	tooldesctest.AssertServerDoc(t, newServer(), header, path)
-}
-
-func TestAssertDoc_StalePageNamesTheLineAndTheSwitch(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tools.md")
-	require.NoError(t, os.WriteFile(path, []byte("# The tools\n\nold\n"), 0o600))
-	r := &recorder{TB: t}
-	tooldesctest.AssertDoc(r, []mcp.Tool{mcp.NewTool("list_pods", mcpgo.Describe("List pods.", ""))}, header, path)
-	require.Empty(t, r.fatals)
-	require.Equal(t, []string{path + " is out of date at line 3: run the test with TOOLS_DOC_UPDATE=1 to rewrite it"}, r.errors)
-}
-
-func TestAssertDoc_MissingPageNamesTheSwitch(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tools.md")
-	r := &recorder{TB: t}
-	tooldesctest.AssertDoc(r, nil, header, path)
-	require.Equal(t, []string{path + " does not exist: run the test with TOOLS_DOC_UPDATE=1 to write it"}, r.fatals)
-}
-
 func TestAssertFile_WritesThenPasses(t *testing.T) {
 	for name, render := range map[string]func() (string, error){
 		"mcp-go": func() (string, error) { return mcpgo.RenderServerDoc(newServer(), header) },

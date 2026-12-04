@@ -38,15 +38,6 @@
 // github.com/giantswarm/mcp-toolkit/openapi carry heavy dependencies that
 // most servers do not need.
 //
-// Deprecated paths, kept for one minor release:
-// [github.com/giantswarm/mcp-toolkit/middleware/mcpgo] and
-// [github.com/giantswarm/mcp-toolkit/middleware/gosdk] (use the toolpolicy
-// adapters), [github.com/giantswarm/mcp-toolkit/middleware/timeout] and
-// [github.com/giantswarm/mcp-toolkit/middleware/responsecap] (use
-// toolpolicy/mcpgo), and [github.com/giantswarm/mcp-toolkit/logging],
-// [github.com/giantswarm/mcp-toolkit/metrics] and
-// [github.com/giantswarm/mcp-toolkit/tracing] (use the telemetry module).
-//
 // The root package exists so that the module root is a buildable Go package:
 // the CI go-build job compiles the module root, and a root without Go files
 // fails with "no Go files".

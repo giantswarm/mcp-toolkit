@@ -96,10 +96,7 @@ func Init(ctx context.Context, opts ...Option) (Shutdown, error) {
 		_ = exp.Shutdown(ctx)
 	}()
 
-	res, err := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
-	if err != nil {
-		return nil, err
-	}
+	res := mcptoolkitotel.Build(ctx, c.serviceName, c.serviceVersion, c.resourceOptions)
 
 	tp := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exp),

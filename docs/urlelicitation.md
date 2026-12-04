@@ -116,7 +116,7 @@ URLs must use HTTPS without user information. This validation does not establish
 
 ## Migrating from the root package
 
-The mcp-go identifiers of the root `urlelicitation` package are deprecated and will be removed in a later release. The SDK-neutral names stay in the root package.
+v0.16.0 removed the mcp-go identifiers of the root `urlelicitation` package. To upgrade from v0.15.0 or earlier, move them as below; the SDK-neutral names stay in the root package.
 
 | Root `urlelicitation` | Replacement |
 |---|---|
