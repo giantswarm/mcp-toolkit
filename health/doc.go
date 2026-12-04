@@ -1,18 +1,21 @@
-// Package health provides Kubernetes-style liveness and readiness handlers.
+// Package health serves the Kubernetes liveness probe on /healthz and the
+// readiness probe on /readyz.
 //
-// Liveness reports whether the HTTP handler can respond. It does not detect
-// stalled workers or guarantee that requests can complete. Restart-triggering
-// checks should identify failures that restarting the process can repair.
+// /healthz answers 200 whenever the HTTP handler runs. It cannot detect a
+// stalled worker that leaves the handler responsive.
 //
-// Readiness starts false. Call SetReady(true) once initialization completes,
-// and SetReady(false) before initiating HTTP shutdown. Dependencies used by
-// in-flight requests must remain available until draining completes.
+// /readyz answers 200 when the ready flag is set and every readiness check
+// passes. The ready flag starts unset: set it once initialization completes
+// and unset it before HTTP shutdown starts, keeping what in-flight requests
+// use available until draining completes. While the ready flag is set, each
+// probe runs every readiness check, so the answer reflects the state at the
+// time of the probe. A failed readiness check is named in the body; its error
+// is logged, never written to the body.
 //
-// Dependency checks depend on whether useful requests can still be served.
-// Avoid withdrawing every replica for a shared dependency outage when the
-// application can continue serving useful responses. Keep probes inexpensive
-// and avoid disclosing dependency errors or credentials in their responses.
+// Keep readiness checks inexpensive and pod-local, such as whether an
+// informer cache still runs. A readiness check on a shared dependency
+// withdraws every replica at once when that dependency fails.
 //
-// Consumers already using controller-runtime's manager should prefer its
-// healthz primitives and lifecycle integration rather than another manager.
+// A server that runs a controller-runtime manager keeps the manager's healthz
+// checks instead.
 package health

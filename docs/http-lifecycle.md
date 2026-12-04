@@ -6,19 +6,43 @@ protocol negotiation, authorization or SDK error representations.
 
 ## Probes
 
-`health.New` starts not ready. Mount its handlers on an `http.ServeMux` and
-set readiness after initialization completes. Mounted routes accept GET and
-HEAD, reject other methods with 405, and disable response caching.
+`health.New` starts with the ready flag unset. Mount its handlers on an
+`http.ServeMux` and set the ready flag after initialization completes. Mounted
+routes accept GET and HEAD, reject other methods with 405, and disable response
+caching.
 
-Liveness checks HTTP responsiveness. It cannot detect a stalled worker that
-leaves the HTTP handler responsive. Readiness describes whether useful work
-can be accepted. Dependency checks are application-specific: a shared backend
-outage should not withdraw every replica if useful requests can still be served.
-Probe bodies contain status text rather than operational errors or credentials.
+`/healthz` answers 200 whenever the HTTP handler runs. It cannot detect a
+stalled worker that leaves the handler responsive. `/readyz` answers 200 when
+the ready flag is set and every readiness check passes. Keep readiness checks pod-local: a
+readiness check on a shared dependency withdraws every replica at once when
+that dependency fails. Probe bodies carry status text, never errors or
+credentials.
+
+When readiness depends on state the server has to check on each probe, add a
+readiness check. While the ready flag is set, `/readyz` runs every readiness
+check in the order they were added and answers 503 naming each failed one.
+The error goes to the logger, not to the probe body:
+
+```go
+serverHealth := health.New(
+    health.WithLogger(logger),
+    health.WithReadinessCheckTimeout(800*time.Millisecond),
+)
+serverHealth.AddReadinessCheck("organizations", func(ctx context.Context) error {
+    _, err := organizations.List(ctx)
+    return err
+})
+serverHealth.Mount(mux)
+```
+
+The readiness checks of one probe share a deadline, one second unless
+`WithReadinessCheckTimeout` sets another. Keep it below the probe's
+`timeoutSeconds`: past that, the kubelet drops the answer that names the slow
+readiness check.
 
 These semantics follow [Kubernetes probe guidance](https://kubernetes.io/docs/concepts/workloads/pods/probes/).
 They are operational conventions, not OAuth, MCP or A2A protocol requirements.
-Applications using controller-runtime can retain its health and lifecycle support.
+A server that runs a controller-runtime manager keeps the manager's healthz checks.
 
 ## Connection draining
 
