@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/giantswarm/mcp-toolkit v0.0.0
-	github.com/mark3labs/mcp-go v1.7.0
+	github.com/mark3labs/mcp-go v1.7.1-0.20261201141248-c79bec823b98
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/stretchr/testify v1.12.1
 )
