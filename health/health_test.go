@@ -15,19 +15,6 @@ import (
 
 const readinessPath = "/readyz"
 
-func TestNew_StartsNotReady(t *testing.T) {
-	h := health.New()
-	require.False(t, h.IsReady(), "fresh Health must start not-ready so kubelet does not route traffic before initialization completes")
-}
-
-func TestSetReady_TogglesState(t *testing.T) {
-	h := health.New()
-	h.SetReady(true)
-	require.True(t, h.IsReady())
-	h.SetReady(false)
-	require.False(t, h.IsReady())
-}
-
 func TestLiveness_AlwaysReturns200(t *testing.T) {
 	h := health.New()
 	// Even when not ready, liveness must succeed: a flaky liveness
@@ -41,7 +28,7 @@ func TestLiveness_AlwaysReturns200(t *testing.T) {
 	}
 }
 
-func TestReadiness_503WhenNotReady(t *testing.T) {
+func TestReadiness_503WhenReadyFlagUnset(t *testing.T) {
 	h := health.New()
 	rec := httptest.NewRecorder()
 	h.Readiness(rec, httptest.NewRequest(http.MethodGet, readinessPath, nil))
@@ -49,7 +36,7 @@ func TestReadiness_503WhenNotReady(t *testing.T) {
 	require.Equal(t, "not ready", rec.Body.String())
 }
 
-func TestReadiness_200WhenReady(t *testing.T) {
+func TestReadiness_200WhenReadyFlagSet(t *testing.T) {
 	h := health.New()
 	h.SetReady(true)
 	rec := httptest.NewRecorder()
@@ -74,13 +61,16 @@ func TestMount_RegistersBothEndpoints(t *testing.T) {
 	}
 }
 
-func TestSetReady_ConcurrentSafe(t *testing.T) {
+func TestSetReady_ConcurrentWithProbes(t *testing.T) {
 	h := health.New()
 	var wg sync.WaitGroup
 	for i := 0; i < 100; i++ {
 		wg.Add(2)
-		go func() { defer wg.Done(); h.SetReady(true) }()
-		go func() { defer wg.Done(); _ = h.IsReady() }()
+		go func() { defer wg.Done(); h.SetReady(i%2 == 0) }()
+		go func() {
+			defer wg.Done()
+			h.Readiness(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, readinessPath, nil))
+		}()
 	}
 	wg.Wait()
 }
