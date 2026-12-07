@@ -142,7 +142,7 @@ func indentedSchema(tool Tool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if err := json.Indent(&buf, raw, "", "  "); err != nil {
+		if err := json.Indent(&buf, unescapeHTML(raw), "", "  "); err != nil {
 			return "", fmt.Errorf("%s: input schema: %w", tool.Name, err)
 		}
 		buf.WriteByte('\n')
@@ -159,4 +159,33 @@ func indentedSchema(tool Tool) (string, error) {
 		return "", fmt.Errorf("%s: input schema: %w", tool.Name, err)
 	}
 	return buf.String(), nil
+}
+
+func unescapeHTML(raw []byte) []byte {
+	result := make([]byte, 0, len(raw))
+	for i := 0; i < len(raw); i++ {
+		if raw[i] == '\\' && i+1 < len(raw) {
+			if i+6 <= len(raw) {
+				var character byte
+				switch string(raw[i+1 : i+6]) {
+				case "u003c", "u003C":
+					character = '<'
+				case "u003e", "u003E":
+					character = '>'
+				case "u0026":
+					character = '&'
+				}
+				if character != 0 {
+					result = append(result, character)
+					i += 5
+					continue
+				}
+			}
+			result = append(result, raw[i], raw[i+1])
+			i++
+			continue
+		}
+		result = append(result, raw[i])
+	}
+	return result
 }
