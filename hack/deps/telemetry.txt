@@ -8,10 +8,11 @@ go.opentelemetry.io/contrib/exporters/autoexport
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
 go.opentelemetry.io/auto/sdk
 go.opentelemetry.io/proto/otlp
+go.opentelemetry.io/proto/slim/otlp
 
 # Dependencies of the OpenTelemetry modules.
 github.com/beorn7/perks
-github.com/cenkalti/backoff/v5
+github.com/cenkalti/backoff/v7
 github.com/cespare/xxhash/v2
 github.com/felixge/httpsnoop
 github.com/go-logr/logr
@@ -19,6 +20,7 @@ github.com/go-logr/stdr
 github.com/google/uuid
 github.com/grpc-ecosystem/grpc-gateway/v2
 github.com/munnerz/goautoneg
+github.com/pandatix/go-abnf
 github.com/prometheus/...
 golang.org/x/net
 golang.org/x/sys
