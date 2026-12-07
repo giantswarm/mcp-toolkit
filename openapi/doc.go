@@ -12,6 +12,13 @@
 // those bytes itself. Errors are huma's RFC 9457 problem details, the same
 // format as httpx.WriteProblem writes for routes outside the API.
 //
+// [ProblemType] defines coded problem types, and [Problem] can be embedded
+// in a server's error type for typed extension members. [SetErrorFactory]
+// installs that type through huma's process-wide error hooks before
+// operations are registered, keeping responses and their schema aligned.
+// Validation details are copied without request values before classification
+// and stripped again before serialization; messages must be safe to disclose.
+//
 // Routes that are not huma operations stay on the same mux and are not in the
 // document.
 package openapi
