@@ -1,6 +1,7 @@
 package mcpgo_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -80,6 +81,44 @@ func TestRenderDoc_StructuredSchemaKeepsExactNumbers(t *testing.T) {
 	tool := mcp.NewTool("limits", mcp.WithDescription("Limits."),
 		mcp.WithObject("page", mcp.Properties(map[string]any{"size": map[string]any{"type": "integer", "maximum": int64(9007199254740993)}})))
 	require.Contains(t, render(t, tool), `"maximum": 9007199254740993`)
+}
+
+func TestRenderDoc_TypedSchemaHasNoHTMLEscapes(t *testing.T) {
+	type input struct {
+		Namespace string `json:"namespace" jsonschema:"kserve-<cluster> & more"`
+	}
+	tool := mcp.NewTool("typed", mcp.WithInputSchema[input]())
+	require.Contains(t, string(tool.RawInputSchema), jsonEscape("003c"))
+	doc := render(t, tool)
+	require.Contains(t, doc, `"description": "kserve-<cluster> & more"`)
+	for _, hex := range []string{"003c", "003e", "0026"} {
+		require.NotContains(t, doc, jsonEscape(hex))
+	}
+}
+
+func TestRenderDoc_RawSchemaEscapes(t *testing.T) {
+	for name, test := range map[string]struct {
+		raw  string
+		want string
+	}{
+		"HTML":                    {jsonEscape("003c") + "cluster" + jsonEscape("003e") + jsonEscape("0026"), "<cluster>&"},
+		"uppercase":               {jsonEscape("003C") + jsonEscape("003E"), "<>"},
+		"literal escape":          {`\` + jsonEscape("003c"), `\` + jsonEscape("003c")},
+		"backslash then HTML":     {`\\` + jsonEscape("003c"), `\\<`},
+		"two literal backslashes": {`\\\` + jsonEscape("0026"), `\\\` + jsonEscape("0026")},
+		"other escapes":           {`\n\t\"` + jsonEscape("0041") + jsonEscape("2028"), `\n\t\"` + jsonEscape("0041") + jsonEscape("2028")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := `{"type":"object","description":"` + test.raw + `"}`
+			doc := render(t, mcp.NewToolWithRawSchema("raw", "A raw schema.", []byte(raw)))
+			schema := strings.Split(strings.Split(doc, fence3+"json\n")[1], fence3)[0]
+			require.Contains(t, schema, `"description": "`+test.want+`"`)
+			var original, rendered any
+			require.NoError(t, json.Unmarshal([]byte(raw), &original))
+			require.NoError(t, json.Unmarshal([]byte(schema), &rendered))
+			require.Equal(t, original, rendered)
+		})
+	}
 }
 
 func TestRenderDoc_SameNameOrderedByDescription(t *testing.T) {
