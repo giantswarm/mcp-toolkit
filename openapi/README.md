@@ -30,6 +30,81 @@ huma.Register(api, huma.Operation{
   would otherwise copy in (the whole request object for a missing or
   unexpected property).
 
+## Coded problems and service extensions
+
+Use `ProblemType` to define a stable `type` URI, `title`, HTTP status and
+`code`, and call its `New` method for each occurrence. The URI is the primary
+identifier under [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html);
+`code` is a convenience extension. Publish the type's meaning, title, status
+and extensions at that URI. Prefer an absolute HTTPS URI under the server
+owner's control. Keep `title` stable; put occurrence-specific information in
+`detail` and structured extension fields.
+
+Embed `openapi.Problem` in the server's own error struct to add typed fields:
+
+```go
+type Problem struct {
+	openapi.Problem
+	Apps         []string `json:"apps,omitempty"`
+	PullRequests []string `json:"pullRequests,omitempty"`
+}
+
+var conflict = openapi.ProblemType{
+	URI:    "https://example.com/problems/conflict",
+	Title:  "Resource conflict",
+	Status: http.StatusConflict,
+	Code:   "conflict",
+}
+
+problem := &Problem{
+	Problem:      *conflict.New("The resource already exists."),
+	PullRequests: []string{"https://example.com/pulls/42"},
+}
+```
+
+The embedded huma error model supplies `Error`, `GetStatus` and
+`ContentType`; huma writes the problem's status as the actual HTTP status
+and negotiates the problem media type. Typed fields stay at the top level
+of the JSON object and appear in the generated OpenAPI schema. No custom
+JSON marshaler is needed.
+
+Install the service's classifier **once at startup, before registering any
+operations or serving requests**:
+
+```go
+openapi.SetErrorFactory(func(ctx context.Context, refused *huma.ErrorModel) *Problem {
+	return classify(ctx, refused)
+})
+api := openapi.New(mux, "my-server", "v1")
+```
+
+`classify` is the server's mapping from huma errors to its own problem
+types. It receives the request context, status, message and validation
+details. Return the same concrete problem type on every path, including
+when status is zero: huma calls the factory at registration to discover the
+error schema. Use the same type for errors returned from handlers, so huma
+refusals and handler errors agree with the document. Build these with
+`ProblemType.New`; calling huma's error constructors inside the classifier
+would recurse into the factory.
+
+`SetErrorFactory` replaces huma's **process-wide** `NewError` and
+`NewErrorWithContext` hooks. Every huma API in the process must share the
+same error type. It does not run on package import or when calling `Config`
+or `New`. Calls without a request use `context.Background`; the classifier
+must be safe to call concurrently.
+
+`ProblemType.New` copies validation details without their `Value` fields.
+The factory does the same before calling the classifier, and sanitizes its
+result again. The response transformer in `Config` also covers directly
+returned errors embedding `Problem`, including typed service extensions.
+Location and message remain; the original detail objects are untouched.
+Arbitrary custom error types that do not embed `Problem` must provide their
+own value removal. This is not a general message redactor: the classifier
+must keep `detail`, error messages and service extensions safe to disclose,
+especially for internal errors.
+
+## Routes and committed documents
+
 Routes that are not huma operations stay on the same mux and are not in the
 document. Redirects and pages can still be operations: return a
 `*huma.StreamResponse` and write through `humago.Unwrap`, and declare their

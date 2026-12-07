@@ -14,6 +14,8 @@ import (
 	"github.com/giantswarm/mcp-toolkit/openapi"
 )
 
+const greetingsPath = "/v1/greetings"
+
 type greetingInput struct {
 	Body struct {
 		Name string `json:"name" minLength:"1" doc:"Who to greet."`
@@ -28,7 +30,7 @@ type greetingOutput struct {
 
 func newAPI(mux *http.ServeMux) huma.API {
 	api := openapi.New(mux, "greeter", "v1")
-	huma.Register(api, huma.Operation{OperationID: "greet", Method: http.MethodPost, Path: "/v1/greetings"}, func(_ context.Context, input *greetingInput) (*greetingOutput, error) {
+	huma.Register(api, huma.Operation{OperationID: "greet", Method: http.MethodPost, Path: greetingsPath}, func(_ context.Context, input *greetingInput) (*greetingOutput, error) {
 		if input.Body.Name == "nobody" {
 			return nil, huma.Error409Conflict("nobody is already greeted")
 		}
@@ -53,7 +55,7 @@ func serve(t *testing.T, mux *http.ServeMux, method, path, body string) *httptes
 func TestResponsesAreTheDeclaredTypesOnly(t *testing.T) {
 	mux := http.NewServeMux()
 	newAPI(mux)
-	response := serve(t, mux, http.MethodPost, "/v1/greetings", `{"name":"alice"}`)
+	response := serve(t, mux, http.MethodPost, greetingsPath, `{"name":"alice"}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.JSONEq(t, `{"message":"hello alice"}`, response.Body.String())
 	require.Empty(t, response.Header().Get("Link"))
@@ -72,7 +74,7 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 		"malformed body":   {`{"name":`, http.StatusBadRequest},
 	} {
 		t.Run(name, func(t *testing.T) {
-			response := serve(t, mux, http.MethodPost, "/v1/greetings", test.body)
+			response := serve(t, mux, http.MethodPost, greetingsPath, test.body)
 			require.Equal(t, test.status, response.Code, response.Body.String())
 			require.Equal(t, "application/problem+json", response.Header().Get("Content-Type"))
 			var problem struct {
@@ -114,7 +116,7 @@ func TestErrorsNeverRepeatRequestValues(t *testing.T) {
 		"missing member":    `{"other":"SENTINEL-VALUE"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			response := serve(t, mux, http.MethodPost, "/v1/greetings", body)
+			response := serve(t, mux, http.MethodPost, greetingsPath, body)
 			require.Equal(t, http.StatusUnprocessableEntity, response.Code, response.Body.String())
 			require.NotContains(t, response.Body.String(), "SENTINEL-VALUE")
 			require.Contains(t, response.Body.String(), `"location"`)

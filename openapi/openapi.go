@@ -10,7 +10,7 @@ import (
 // Config is huma's default configuration for an API named title at version,
 // without the documentation UI, the document and schema routes, and the
 // response transformer that adds `$schema` members and Link headers. Errors
-// never repeat the values of the request that caused them.
+// of type *huma.ErrorModel or embedding [Problem] omit validation values.
 func Config(title, version string) huma.Config {
 	config := huma.DefaultConfig(title, version)
 	config.DocsPath = ""
@@ -25,12 +25,12 @@ func Config(title, version string) huma.Config {
 // unexpected property it is the whole request object, which can carry secrets and personal data
 // the caller sent. The location and message still say what is wrong.
 func withoutValues(_ huma.Context, _ string, body any) (any, error) {
-	if problem, ok := body.(*huma.ErrorModel); ok {
-		for _, detail := range problem.Errors {
-			if detail != nil {
-				detail.Value = nil
-			}
-		}
+	switch problem := body.(type) {
+	case *huma.ErrorModel:
+		problem.Errors = withoutDetailValues(problem.Errors)
+	case ProblemResponse:
+		details := problem.ProblemDetails()
+		details.Errors = withoutDetailValues(details.Errors)
 	}
 	return body, nil
 }
