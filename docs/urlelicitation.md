@@ -20,7 +20,7 @@ A tool calls `Result` first. When it returns an answer, the tool acts on it. Whe
 | 2025-11-25, declares `elicitation.url` | `URLElicitationRequiredError` (-32042) with a random `elicitationId` |
 | No URL mode support | A tool error with the message, asking for a client with URL mode support, without the URL |
 
-A caller without URL mode support never sees the URL. The client safeguards of the specification (show the full URL, highlight its domain, ask for consent, open it where the model cannot read it) apply only to the `url` field of an elicitation. A URL in a tool result reaches the model, which can rewrite it, and nothing checks it on the way to the person. The tool error asks for a client with URL mode support instead. `RelayCall`'s `ErrURLInputRequired` error leaves the URL out for the same reason.
+A caller without URL mode support never sees the URL. The client safeguards of the specification (show the full URL, highlight its domain, ask for consent, open it where the model cannot read it) apply only to the `url` field of an elicitation. A URL in a tool result reaches the model, which can rewrite it, and nothing checks it on the way to the person. The tool error asks for a client with URL mode support instead. The errors of `RelayCall` and `PendingInput` leave the URL out for the same reason: a tool may return their text in its result.
 
 On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (see `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
 
@@ -51,7 +51,7 @@ The relay then works the same with both SDKs:
 - A tool's own elicitations, made with `Elicit`, pass through to the tool.
 - A relay that fails is logged as a warning and fails the call. A `URLElicitationRequiredError` for a 2025-11-25 caller is not a failure.
 
-`RelayCall` returns a result that needs input as an error wrapping `ErrURLInputRequired`, whose text names the URL. A tool returns an error result, or that error, after a call that needs input, so the relay passes the elicitation on. A tool that returns a successful result despite such a call keeps that result. A tool with effects calls `PendingInput` before them: it returns an error wrapping `ErrURLInputRequired` while an elicitation awaits the caller, so a retry does not repeat effects that already ran.
+`RelayCall` returns a result that needs input as an error wrapping `ErrURLInputRequired`, whose text carries the called server's message without its URL. A tool returns an error result, or that error, after a call that needs input, so the relay passes the elicitation on. A tool that returns a successful result despite such a call keeps that result. A tool with effects calls `PendingInput` before them: it returns an error wrapping `ErrURLInputRequired` while an elicitation awaits the caller, so a retry does not repeat effects that already ran.
 
 The relay passes on only URL elicitations that called servers send as 2026-07-28 input required results.
 

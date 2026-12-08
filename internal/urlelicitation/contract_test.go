@@ -400,7 +400,7 @@ func TestContract(t *testing.T) {
 				require.False(t, res.needsInput)
 				require.False(t, res.toolError)
 				require.Contains(t, res.text, "URL input required; nothing was changed")
-				require.Contains(t, res.text, calledSignIn)
+				require.NotContains(t, res.text, calledSignIn, "the URL does not reach the model")
 			})
 		})
 	}

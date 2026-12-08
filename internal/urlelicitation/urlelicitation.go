@@ -201,11 +201,8 @@ func ValidateURL(raw string) error {
 // only to the url field of an elicitation, and a URL in a tool result reaches
 // the model, which can rewrite it.
 func FallbackText(p urlelicitation.URLParams) string {
-	return p.Message + " " + NoURLSupport
+	return p.Message + " Retry from an MCP client that supports URL mode elicitation."
 }
-
-// NoURLSupport tells the caller what it needs to continue.
-const NoURLSupport = "Retry from an MCP client that supports URL mode elicitation."
 
 // Binding returns an opaque identifier for a tools/call request, combining
 // the method, tool name and a digest of its arguments. encoding/json orders

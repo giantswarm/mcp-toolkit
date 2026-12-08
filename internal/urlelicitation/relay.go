@@ -199,7 +199,7 @@ func Call[R any](ctx context.Context, c Client[R]) (R, error) {
 	if r != nil {
 		r.record(target, relayed)
 	}
-	return zero, fmt.Errorf("%w: %s %s", urlelicitation.ErrURLInputRequired, relayed.Message, NoURLSupport)
+	return zero, fmt.Errorf("%w: %s", urlelicitation.ErrURLInputRequired, relayed.Message)
 }
 
 // PendingInput returns an error wrapping [urlelicitation.ErrURLInputRequired]
@@ -214,7 +214,7 @@ func PendingInput(ctx context.Context) error {
 	if p == nil {
 		return nil
 	}
-	return fmt.Errorf("%w; nothing was changed, complete the URL interaction before retrying: %s Open %s", urlelicitation.ErrURLInputRequired, p.relayed.Message, p.relayed.URL)
+	return fmt.Errorf("%w; nothing was changed, complete the URL interaction before retrying: %s", urlelicitation.ErrURLInputRequired, p.relayed.Message)
 }
 
 type relayContextKey struct{}

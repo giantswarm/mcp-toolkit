@@ -312,7 +312,7 @@ func TestServeWithoutURLSupportRunsTheToolAsIs(t *testing.T) {
 	res, err := Serve(t.Context(), elicitor(t, &plainSealer{}), fakeServer(nil, false, asking(&retries, toolError), nil))
 	require.NoError(t, err)
 	require.True(t, res.isError)
-	require.Equal(t, "URL input required: Sign in. "+NoURLSupport, res.text)
+	require.Equal(t, "URL input required: Sign in.", res.text)
 	require.NotContains(t, res.text, exampleURL)
 }
 
@@ -376,7 +376,7 @@ func TestCallOutsideServe(t *testing.T) {
 	}
 	_, err := Call(t.Context(), c)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in. "+NoURLSupport)
+	require.EqualError(t, err, "URL input required: Sign in.")
 	require.NoError(t, PendingInput(t.Context()))
 
 	readErr := errors.New("form mode")
@@ -406,7 +406,7 @@ func TestPendingInput(t *testing.T) {
 	require.Equal(t, "first", r.pending().relayed.Key)
 	err := PendingInput(ctx)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.ErrorContains(t, err, "nothing was changed")
+	require.EqualError(t, err, "URL input required; nothing was changed, complete the URL interaction before retrying: "+signInMessage)
 }
 
 func TestRelayAnswersOnlyTheTargetOnce(t *testing.T) {

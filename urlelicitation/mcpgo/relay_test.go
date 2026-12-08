@@ -373,7 +373,7 @@ func TestRelayKeepsSuccessfulResults(t *testing.T) {
 	require.False(t, res.NeedsInput())
 	require.False(t, res.IsError)
 	require.Contains(t, textOf(res), "URL input required; nothing was changed")
-	require.Contains(t, textOf(res), calledSignIn)
+	require.NotContains(t, textOf(res), calledSignIn)
 }
 
 func TestRelayPassesOwnElicitationsThrough(t *testing.T) {
@@ -432,7 +432,7 @@ func TestRelayCallOutsideTheMiddleware(t *testing.T) {
 	}
 	_, err := mcpgo.RelayCall(t.Context(), req, asks)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.ErrorContains(t, err, "Sign in. Retry from an MCP client that supports URL mode elicitation.")
+	require.EqualError(t, err, "URL input required: Sign in.")
 	require.NotContains(t, err.Error(), calledSignIn)
 	require.NoError(t, mcpgo.PendingInput(t.Context()))
 

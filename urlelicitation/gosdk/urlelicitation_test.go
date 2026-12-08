@@ -189,7 +189,7 @@ func TestRelayCallOutsideTheHandler(t *testing.T) {
 	}
 	_, err := gosdk.RelayCall(t.Context(), params, call)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in. Retry from an MCP client that supports URL mode elicitation.")
+	require.EqualError(t, err, "URL input required: Sign in.")
 	require.NoError(t, gosdk.PendingInput(t.Context()))
 
 	for name, res := range map[string]*mcp.CallToolResult{
