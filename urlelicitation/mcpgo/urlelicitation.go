@@ -11,9 +11,9 @@
 //     (-32042) with a random elicitationId. No completion notification is
 //     sent (the specification makes it optional), so the caller retries when
 //     the person says they are done, and the retry runs as a new call.
-//   - Otherwise: a tool error with the message, without the URL: the client
-//     safeguards of URL mode apply only to an elicitation's url field, and
-//     a tool result reaches the model.
+//   - Otherwise: a tool error with the message, without the URL: the
+//     specification's Safe URL Handling rules apply only to the url field
+//     of a URL mode elicitation, and a tool result reaches the model.
 //
 // [Elicitor.Result] reads a 2026-07-28 retry. requestState is sealed by a
 // [urlelicitation.Sealer], bound to the validated caller, to the originating

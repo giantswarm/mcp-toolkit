@@ -28,7 +28,7 @@ import (
 //     one, RelayCall declares URL mode elicitation to the called server and
 //     records the first URL elicitation it answers with. If the tool then
 //     returns an error result, or a Go error wrapping
-//     [urlelicitation.ErrURLInputRequired], the caller gets that elicitation
+//     [urlelicitation.ErrURLElicitationRequired], the caller gets that elicitation
 //     in its place. Any other Go error from the tool is returned as is.
 //
 // Retries of the tool's own elicitations pass through to the tool. A tool
@@ -87,7 +87,7 @@ func (e *Elicitor[U]) serve(ctx context.Context, req mcp.CallToolRequest, who U,
 // to the called server, sends the caller's answer on the retry of the call
 // that asked, and records a URL elicitation the called server answers with.
 // A result that needs input is returned as an error wrapping
-// [urlelicitation.ErrURLInputRequired]; others are returned as call returns them.
+// [urlelicitation.ErrURLElicitationRequired]; others are returned as call returns them.
 func RelayCall(ctx context.Context, req mcp.CallToolRequest, call func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, error) {
 	return core.Call(ctx, core.Client[*mcp.CallToolResult]{
 		Target: func() (string, error) { return RequestBinding(req) },
@@ -109,10 +109,10 @@ func RelayCall(ctx context.Context, req mcp.CallToolRequest, call func(context.C
 	})
 }
 
-// PendingInput returns an error wrapping [urlelicitation.ErrURLInputRequired]
+// PendingInput returns an error wrapping [urlelicitation.ErrURLElicitationRequired]
 // when a call made with [RelayCall] on ctx recorded a URL elicitation for the
 // caller, and nil otherwise. A tool calls it before effects, so the caller
-// completes the URL interaction first.
+// completes the URL mode elicitation first.
 func PendingInput(ctx context.Context) error { return core.PendingInput(ctx) }
 
 // urlCapability is what RelayCall declares to the called server under

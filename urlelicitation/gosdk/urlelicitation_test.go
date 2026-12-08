@@ -188,8 +188,8 @@ func TestRelayCallOutsideTheHandler(t *testing.T) {
 		return asks("called-state", mcp.InputRequestMap{"k": &mcp.ElicitParams{Mode: modeURL, Message: "Sign in.", URL: calledURL}}), nil
 	}
 	_, err := gosdk.RelayCall(t.Context(), params, call)
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in.")
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
+	require.EqualError(t, err, "URL elicitation required: Sign in.")
 	require.NoError(t, gosdk.PendingInput(t.Context()))
 
 	for name, res := range map[string]*mcp.CallToolResult{
@@ -205,7 +205,7 @@ func TestRelayCallOutsideTheHandler(t *testing.T) {
 				return res, nil
 			})
 			require.Error(t, err)
-			require.NotErrorIs(t, err, urlelicitation.ErrURLInputRequired)
+			require.NotErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
 		})
 	}
 

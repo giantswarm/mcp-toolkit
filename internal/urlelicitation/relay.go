@@ -111,7 +111,7 @@ type Server[R any] struct {
 // tool. When the caller declared URL mode elicitation or answers a relayed
 // one, calls made with [Call] record the first URL elicitation; if the tool
 // then fails with a tool error, or a Go error wrapping
-// [urlelicitation.ErrURLInputRequired], the caller gets that elicitation in
+// [urlelicitation.ErrURLElicitationRequired], the caller gets that elicitation in
 // its place.
 func Serve[U, R any](ctx context.Context, e *Elicitor[U], s Server[R]) (R, error) {
 	var zero R
@@ -122,7 +122,7 @@ func Serve[U, R any](ctx context.Context, e *Elicitor[U], s Server[R]) (R, error
 			return zero, err
 		}
 		if retry.Action != ActionAccept {
-			return s.ToolError(fmt.Sprintf("%s did not run: the URL interaction a called server requested was answered with %s.", s.Tool, retry.Action)), nil
+			return s.ToolError(fmt.Sprintf("%s did not run: the URL mode elicitation a called server requested was answered with %s.", s.Tool, retry.Action)), nil
 		}
 	}
 	if retry == nil && !s.SupportsURL {
@@ -148,10 +148,10 @@ func Serve[U, R any](ctx context.Context, e *Elicitor[U], s Server[R]) (R, error
 
 // needsRelay reports whether the tool gave up on a call that needs input: it
 // returned a tool error result, or a Go error wrapping
-// [urlelicitation.ErrURLInputRequired].
+// [urlelicitation.ErrURLElicitationRequired].
 func needsRelay(err error, toolError bool) bool {
 	if err != nil {
-		return errors.Is(err, urlelicitation.ErrURLInputRequired)
+		return errors.Is(err, urlelicitation.ErrURLElicitationRequired)
 	}
 	return toolError
 }
@@ -172,7 +172,7 @@ type Client[R any] struct {
 // Call makes an outgoing tools/call. Under [Serve] it sends the caller's
 // answer on the retry of the call that asked, once, and records the first URL
 // elicitation a called server answers with. A result that needs input is
-// returned as an error wrapping [urlelicitation.ErrURLInputRequired].
+// returned as an error wrapping [urlelicitation.ErrURLElicitationRequired].
 func Call[R any](ctx context.Context, c Client[R]) (R, error) {
 	var zero R
 	r, _ := ctx.Value(relayContextKey{}).(*relay)
@@ -199,10 +199,10 @@ func Call[R any](ctx context.Context, c Client[R]) (R, error) {
 	if r != nil {
 		r.record(target, relayed)
 	}
-	return zero, fmt.Errorf("%w: %s", urlelicitation.ErrURLInputRequired, relayed.Message)
+	return zero, fmt.Errorf("%w: %s", urlelicitation.ErrURLElicitationRequired, relayed.Message)
 }
 
-// PendingInput returns an error wrapping [urlelicitation.ErrURLInputRequired]
+// PendingInput returns an error wrapping [urlelicitation.ErrURLElicitationRequired]
 // when a call made with [Call] on ctx recorded a URL elicitation for the
 // caller, and nil otherwise.
 func PendingInput(ctx context.Context) error {
@@ -214,7 +214,7 @@ func PendingInput(ctx context.Context) error {
 	if p == nil {
 		return nil
 	}
-	return fmt.Errorf("%w; nothing was changed, complete the URL interaction before retrying: %s", urlelicitation.ErrURLInputRequired, p.relayed.Message)
+	return fmt.Errorf("%w; nothing was changed, complete the URL mode elicitation before retrying: %s", urlelicitation.ErrURLElicitationRequired, p.relayed.Message)
 }
 
 type relayContextKey struct{}
