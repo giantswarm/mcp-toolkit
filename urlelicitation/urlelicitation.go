@@ -46,10 +46,16 @@ var (
 	// ErrInvalidResponse is an input response that is not an elicitation
 	// result with a known action.
 	ErrInvalidResponse = errors.New("urlelicitation: invalid input response")
-	// ErrURLInputRequired is a call made through the relay that the called
-	// server answered with a URL elicitation. The error text names the URL,
-	// so a caller that cannot answer elicitations can open it and retry.
-	ErrURLInputRequired = errors.New("URL input required")
+	// ErrURLElicitationRequired is a call made through the relay that the
+	// called server answered with a URL mode elicitation. The error text
+	// carries the message and leaves the URL out, as the fallback of Elicit
+	// does.
+	ErrURLElicitationRequired = errors.New("URL elicitation required")
+
+	// ErrURLInputRequired is ErrURLElicitationRequired.
+	//
+	// Deprecated: Use ErrURLElicitationRequired.
+	ErrURLInputRequired = ErrURLElicitationRequired
 )
 
 // DefaultTTL is how long a caller has to answer.

@@ -136,14 +136,13 @@ func TestElicitWithoutURLCapability(t *testing.T) {
 	res, err := elicitor(t, &plainSealer{}).Elicit(t.Context(), modern(`{}`, map[string]any{}), "alice", signIn, nil)
 	require.NoError(t, err)
 	require.True(t, res.IsError)
-	require.Equal(t, "Sign in to GitHub. Open "+signInURL+" and then retry.", res.Content[0].(*mcp.TextContent).Text)
-	link := res.Content[1].(*mcp.ResourceLink)
-	require.Equal(t, signInURL, link.URI)
-	require.Equal(t, []mcp.Role{"user"}, link.Annotations.Audience)
+	require.Len(t, res.Content, 1)
+	require.Equal(t, "Sign in to GitHub. Retry from an MCP client that supports URL mode elicitation.", res.Content[0].(*mcp.TextContent).Text)
 
 	res, err = elicitor(t, &plainSealer{}).Elicit(t.Context(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: tool}}, "alice", signIn, nil)
 	require.NoError(t, err)
-	require.Len(t, res.Content, 1, "no resource_link without a protocol revision")
+	require.Len(t, res.Content, 1)
+	require.NotContains(t, res.Content[0].(*mcp.TextContent).Text, signInURL)
 }
 
 func TestRequestBinding(t *testing.T) {
@@ -189,8 +188,8 @@ func TestRelayCallOutsideTheHandler(t *testing.T) {
 		return asks("called-state", mcp.InputRequestMap{"k": &mcp.ElicitParams{Mode: modeURL, Message: "Sign in.", URL: calledURL}}), nil
 	}
 	_, err := gosdk.RelayCall(t.Context(), params, call)
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in. Open "+calledURL+" and then retry")
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
+	require.EqualError(t, err, "URL elicitation required: Sign in.")
 	require.NoError(t, gosdk.PendingInput(t.Context()))
 
 	for name, res := range map[string]*mcp.CallToolResult{
@@ -206,7 +205,7 @@ func TestRelayCallOutsideTheHandler(t *testing.T) {
 				return res, nil
 			})
 			require.Error(t, err)
-			require.NotErrorIs(t, err, urlelicitation.ErrURLInputRequired)
+			require.NotErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
 		})
 	}
 

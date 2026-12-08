@@ -314,8 +314,9 @@ func TestContract(t *testing.T) {
 				require.NoError(t, res.err)
 				require.False(t, res.needsInput)
 				require.True(t, res.toolError)
-				require.Equal(t, signInMessage+" Open "+signInURL+" and then retry.", res.text)
-				require.Equal(t, []string{signInURL}, res.links)
+				require.Equal(t, signInMessage+" Retry from an MCP client that supports URL mode elicitation.", res.text)
+				require.NotContains(t, res.text, signInURL, "the URL does not reach the model")
+				require.Empty(t, res.links)
 
 				res = s.call(t, endpoint, plain, relayTool, goArgs, nil)
 				require.False(t, res.needsInput)
@@ -367,12 +368,12 @@ func TestContract(t *testing.T) {
 					res := s.call(t, endpoint, alice, relayTool, goArgs, first.answer(action))
 					require.NoError(t, res.err)
 					require.True(t, res.toolError)
-					require.Equal(t, relayTool+" did not run: the URL interaction a called server requested was answered with "+action+".", res.text)
+					require.Equal(t, relayTool+" did not run: the URL mode elicitation a called server requested was answered with "+action+".", res.text)
 					require.Len(t, called.all(), 1)
 				}
 			})
 
-			t.Run("Go error wrapping ErrURLInputRequired is relayed", func(t *testing.T) {
+			t.Run("Go error wrapping ErrURLElicitationRequired is relayed", func(t *testing.T) {
 				endpoint, called := serve(t, setup{})
 				first := s.call(t, endpoint, alice, goErrorTool, nil, nil)
 				require.NoError(t, first.err)
@@ -398,8 +399,8 @@ func TestContract(t *testing.T) {
 				require.NoError(t, res.err)
 				require.False(t, res.needsInput)
 				require.False(t, res.toolError)
-				require.Contains(t, res.text, "URL input required; nothing was changed")
-				require.Contains(t, res.text, calledSignIn)
+				require.Contains(t, res.text, "URL elicitation required; nothing was changed")
+				require.NotContains(t, res.text, calledSignIn, "the URL does not reach the model")
 			})
 		})
 	}

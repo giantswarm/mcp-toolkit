@@ -157,7 +157,7 @@ func TestValidateParams(t *testing.T) {
 	}
 	require.Error(t, ReservedKey(urlelicitation.URLParams{Key: RelayKey}))
 	require.NoError(t, ReservedKey(urlelicitation.URLParams{Key: "k"}))
-	require.Equal(t, "Sign in. Open "+exampleURL+" and then retry.", FallbackText(urlelicitation.URLParams{Message: signInMessage, URL: exampleURL}))
+	require.Equal(t, "Sign in. Retry from an MCP client that supports URL mode elicitation.", FallbackText(urlelicitation.URLParams{Message: signInMessage, URL: exampleURL}))
 }
 
 func TestBinding(t *testing.T) {
@@ -298,7 +298,7 @@ func TestServeRoundTrip(t *testing.T) {
 		res, err = Serve(t.Context(), e, fakeServer(&Answer{Key: RelayKey, Action: action, State: answer.State}, true, nil, nil))
 		require.NoError(t, err)
 		require.True(t, res.isError)
-		require.Equal(t, "tool did not run: the URL interaction a called server requested was answered with "+action+".", res.text)
+		require.Equal(t, "tool did not run: the URL mode elicitation a called server requested was answered with "+action+".", res.text)
 	}
 }
 
@@ -312,7 +312,8 @@ func TestServeWithoutURLSupportRunsTheToolAsIs(t *testing.T) {
 	res, err := Serve(t.Context(), elicitor(t, &plainSealer{}), fakeServer(nil, false, asking(&retries, toolError), nil))
 	require.NoError(t, err)
 	require.True(t, res.isError)
-	require.Contains(t, res.text, "URL input required: Sign in. Open "+exampleURL)
+	require.Equal(t, "URL elicitation required: Sign in.", res.text)
+	require.NotContains(t, res.text, exampleURL)
 }
 
 func TestServeOwnAnswerPassesThrough(t *testing.T) {
@@ -337,9 +338,9 @@ func TestServeGoErrors(t *testing.T) {
 	_, err = Serve(t.Context(), e, fakeServer(nil, true, asking(&retries, func(*fake, error) (*fake, error) { return nil, unrelated }), nil))
 	require.ErrorIs(t, err, unrelated)
 
-	unrecorded := func(context.Context) (*fake, error) { return nil, urlelicitation.ErrURLInputRequired }
+	unrecorded := func(context.Context) (*fake, error) { return nil, urlelicitation.ErrURLElicitationRequired }
 	_, err = Serve(t.Context(), e, fakeServer(nil, true, unrecorded, nil))
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
 
 	kept := func(*fake, error) (*fake, error) { return &fake{text: "partial"}, nil }
 	res, err = Serve(t.Context(), e, fakeServer(nil, true, asking(&retries, kept), nil))
@@ -374,8 +375,8 @@ func TestCallOutsideServe(t *testing.T) {
 		Relayed: func(*fake) (*Relayed, error) { return &Relayed{Message: signInMessage, URL: exampleURL}, nil },
 	}
 	_, err := Call(t.Context(), c)
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in. Open "+exampleURL+" and then retry")
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
+	require.EqualError(t, err, "URL elicitation required: Sign in.")
 	require.NoError(t, PendingInput(t.Context()))
 
 	readErr := errors.New("form mode")
@@ -404,8 +405,8 @@ func TestPendingInput(t *testing.T) {
 	r.record("b", &Relayed{Key: "second"})
 	require.Equal(t, "first", r.pending().relayed.Key)
 	err := PendingInput(ctx)
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.ErrorContains(t, err, "nothing was changed")
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
+	require.EqualError(t, err, "URL elicitation required; nothing was changed, complete the URL mode elicitation before retrying: "+signInMessage)
 }
 
 func TestRelayAnswersOnlyTheTargetOnce(t *testing.T) {

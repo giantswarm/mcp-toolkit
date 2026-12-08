@@ -4,7 +4,7 @@ URL mode elicitation asks the person behind an MCP client to open a URL, for sen
 
 | Package | Holds |
 |---|---|
-| `urlelicitation` | `Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse`, `ErrURLInputRequired` |
+| `urlelicitation` | `Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse`, `ErrURLElicitationRequired` |
 | `urlelicitation/mcpgo` | The elicitor and the relay for mcp-go |
 | `urlelicitation/gosdk` | The elicitor and the relay for the official Go SDK |
 
@@ -18,7 +18,9 @@ A tool calls `Result` first. When it returns an answer, the tool acts on it. Whe
 |---|---|
 | 2026-07-28, declares `elicitation.url` | An input required result with the elicitation and a sealed `requestState` |
 | 2025-11-25, declares `elicitation.url` | `URLElicitationRequiredError` (-32042) with a random `elicitationId` |
-| No URL mode support | A tool error with the message and the URL, and the URL as a `resource_link` from 2025-06-18 |
+| No URL mode support | A tool error with the message, asking for a client with URL mode support, without the URL |
+
+A caller without URL mode support never sees the URL. The specification's [Safe URL Handling](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation#safe-url-handling) rules for clients (show the full URL, highlight its domain, ask for consent, open it where the model cannot read it) apply only to the `url` field of a URL mode elicitation. A URL in a tool result reaches the model, which can rewrite it, and nothing checks it on the way to the person. The tool error asks for a client with URL mode support instead. The errors of `RelayCall` and `PendingInput` leave the URL out for the same reason: a tool may return their text in its result.
 
 On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (see `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
 
@@ -42,14 +44,14 @@ A server whose tools call other MCP servers on the caller's behalf can pass thos
 The relay then works the same with both SDKs:
 
 - With a nil `Elicitor`, or without a validated caller, a call carrying `requestState` is refused as invalid params, and any other call runs the tool as is.
-- When the caller declared URL mode elicitation, `RelayCall` declares it to the called server and records the first URL elicitation the called server answers with. When the tool then returns an error result, or a Go error wrapping `ErrURLInputRequired`, the caller gets that elicitation in its place, sealed for the caller and the request. Any other Go error from the tool is returned as is.
+- When the caller declared URL mode elicitation, `RelayCall` declares it to the called server and records the first URL elicitation the called server answers with. When the tool then returns an error result, or a Go error wrapping `ErrURLElicitationRequired`, the caller gets that elicitation in its place, sealed for the caller and the request. Any other Go error from the tool is returned as is.
 - When the caller did not declare URL mode elicitation, `RelayCall` declares nothing, and the called server answers the way it answers any client without URL mode support.
 - A retry that declines or cancels runs nothing: the caller gets a tool error saying the tool did not run.
 - A retry that accepts runs the tool again. The next `RelayCall` to the call that asked sends the answer and the called server's own `requestState`, once.
 - A tool's own elicitations, made with `Elicit`, pass through to the tool.
 - A relay that fails is logged as a warning and fails the call. A `URLElicitationRequiredError` for a 2025-11-25 caller is not a failure.
 
-`RelayCall` returns a result that needs input as an error wrapping `ErrURLInputRequired`, whose text names the URL. A tool returns an error result, or that error, after a call that needs input, so the relay passes the elicitation on. A tool that returns a successful result despite such a call keeps that result. A tool with effects calls `PendingInput` before them: it returns an error wrapping `ErrURLInputRequired` while an elicitation awaits the caller, so a retry does not repeat effects that already ran.
+`RelayCall` returns a result that needs input as an error wrapping `ErrURLElicitationRequired`, whose text carries the called server's message without its URL. A tool returns an error result, or that error, after a call that needs input, so the relay passes the elicitation on. A tool that returns a successful result despite such a call keeps that result. A tool with effects calls `PendingInput` before them: it returns an error wrapping `ErrURLElicitationRequired` while an elicitation awaits the caller, so a retry does not repeat effects that already ran.
 
 The relay passes on only URL elicitations that called servers send as 2026-07-28 input required results.
 

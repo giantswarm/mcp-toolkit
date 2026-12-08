@@ -128,7 +128,7 @@ func relayServer(t *testing.T, called *mcpclient.Client, e *mcpgo.Elicitor[user]
 			_, _ = lookup(ctx, "go")
 			return nil, errors.New("backend unavailable")
 		case "unrecorded":
-			return nil, fmt.Errorf("cached: %w", urlelicitation.ErrURLInputRequired)
+			return nil, fmt.Errorf("cached: %w", urlelicitation.ErrURLElicitationRequired)
 		}
 		res, err := lookup(ctx, "go")
 		if err != nil {
@@ -274,7 +274,7 @@ func TestRelayNonAcceptRunsNothing(t *testing.T) {
 			res, err = callTool(t, alice, relayTool, goArgs, answerTo(t, res, action))
 			require.NoError(t, err)
 			require.True(t, res.IsError)
-			require.Equal(t, relayTool+" did not run: the URL interaction a called server requested was answered with "+string(action)+".", textOf(res))
+			require.Equal(t, relayTool+" did not run: the URL mode elicitation a called server requested was answered with "+string(action)+".", textOf(res))
 			require.Len(t, called.Calls(), 1)
 		})
 	}
@@ -331,7 +331,7 @@ func TestRelayToLegacyCallerWithURLMode(t *testing.T) {
 	require.True(t, called.Calls()[0].DeclaredURL)
 }
 
-func TestRelayRelaysAGoErrorWrappingErrURLInputRequired(t *testing.T) {
+func TestRelayRelaysAGoErrorWrappingErrURLElicitationRequired(t *testing.T) {
 	called := &calledServer{}
 	alice := alicePerson.connect(t, relayServer(t, called.start(t), elicitor(t, &fakeSealer{})))
 
@@ -351,7 +351,7 @@ func TestRelayRelaysAGoErrorWrappingErrURLInputRequired(t *testing.T) {
 func TestRelayReturnsOtherGoErrorsAsIs(t *testing.T) {
 	for name, want := range map[string]string{
 		"unrelated":  "backend unavailable",
-		"unrecorded": "cached: URL input required",
+		"unrecorded": "cached: URL elicitation required",
 	} {
 		t.Run(name, func(t *testing.T) {
 			called := &calledServer{}
@@ -372,8 +372,8 @@ func TestRelayKeepsSuccessfulResults(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, res.NeedsInput())
 	require.False(t, res.IsError)
-	require.Contains(t, textOf(res), "URL input required; nothing was changed")
-	require.Contains(t, textOf(res), calledSignIn)
+	require.Contains(t, textOf(res), "URL elicitation required; nothing was changed")
+	require.NotContains(t, textOf(res), calledSignIn)
 }
 
 func TestRelayPassesOwnElicitationsThrough(t *testing.T) {
@@ -431,8 +431,9 @@ func TestRelayCallOutsideTheMiddleware(t *testing.T) {
 		}).ToolResult(), nil
 	}
 	_, err := mcpgo.RelayCall(t.Context(), req, asks)
-	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.ErrorContains(t, err, "Sign in. Open "+calledSignIn+" and then retry")
+	require.ErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
+	require.EqualError(t, err, "URL elicitation required: Sign in.")
+	require.NotContains(t, err.Error(), calledSignIn)
 	require.NoError(t, mcpgo.PendingInput(t.Context()))
 
 	form := func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -440,7 +441,7 @@ func TestRelayCallOutsideTheMiddleware(t *testing.T) {
 	}
 	_, err = mcpgo.RelayCall(t.Context(), req, form)
 	require.Error(t, err)
-	require.NotErrorIs(t, err, urlelicitation.ErrURLInputRequired)
+	require.NotErrorIs(t, err, urlelicitation.ErrURLElicitationRequired)
 }
 
 func TestRelayMiddlewareNeedsAUserFunction(t *testing.T) {

@@ -11,8 +11,9 @@
 //     (-32042) with a random elicitationId. No completion notification is
 //     sent (the specification makes it optional), so the caller retries when
 //     the person says they are done, and the retry runs as a new call.
-//   - Otherwise: a tool error with the message and the URL, and the URL as
-//     a resource_link from 2025-06-18.
+//   - Otherwise: a tool error with the message, without the URL: the
+//     specification's Safe URL Handling rules apply only to the url field
+//     of a URL mode elicitation, and a tool result reaches the model.
 //
 // [Elicitor.Result] reads a 2026-07-28 retry. requestState is sealed by a
 // [urlelicitation.Sealer], bound to the validated caller, to the originating
@@ -122,7 +123,7 @@ func (e *Elicitor[U]) elicit(ctx context.Context, req mcp.CallToolRequest, who U
 		return nil, err
 	}
 	if !SupportsURL(ctx) {
-		return fallback(ctx, p), nil
+		return fallback(p), nil
 	}
 	params := mcp.ElicitationParams{Mode: mcp.ElicitationModeURL, Message: p.Message, URL: p.URL}
 	if !server.IsModernRequest(ctx) {
@@ -202,14 +203,8 @@ func SupportsURL(ctx context.Context) bool {
 	return capabilities != nil && capabilities.Elicitation != nil && capabilities.Elicitation.URL != nil
 }
 
-func fallback(ctx context.Context, p urlelicitation.URLParams) *mcp.CallToolResult {
-	res := mcp.NewToolResultError(core.FallbackText(p))
-	if server.RequestProtocolVersion(ctx) >= mcp.ProtocolVersion20250618 {
-		link := mcp.NewResourceLink(p.URL, p.Key, p.Message, "")
-		link.Annotations = &mcp.Annotations{Audience: []mcp.Role{mcp.RoleUser}}
-		res.Content = append(res.Content, link)
-	}
-	return res
+func fallback(p urlelicitation.URLParams) *mcp.CallToolResult {
+	return mcp.NewToolResultError(core.FallbackText(p))
 }
 
 // RequestBinding returns an opaque identifier for a tools/call request,
