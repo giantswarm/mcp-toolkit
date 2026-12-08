@@ -432,7 +432,8 @@ func TestRelayCallOutsideTheMiddleware(t *testing.T) {
 	}
 	_, err := mcpgo.RelayCall(t.Context(), req, asks)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.ErrorContains(t, err, "Sign in. Open "+calledSignIn+" and then retry")
+	require.ErrorContains(t, err, "Sign in. Retry from an MCP client that supports URL mode elicitation.")
+	require.NotContains(t, err.Error(), calledSignIn)
 	require.NoError(t, mcpgo.PendingInput(t.Context()))
 
 	form := func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {

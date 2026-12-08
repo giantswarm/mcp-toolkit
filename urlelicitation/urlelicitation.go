@@ -47,8 +47,8 @@ var (
 	// result with a known action.
 	ErrInvalidResponse = errors.New("urlelicitation: invalid input response")
 	// ErrURLInputRequired is a call made through the relay that the called
-	// server answered with a URL elicitation. The error text names the URL,
-	// so a caller that cannot answer elicitations can open it and retry.
+	// server answered with a URL elicitation. The error text carries the
+	// message and leaves the URL out, as the fallback of Elicit does.
 	ErrURLInputRequired = errors.New("URL input required")
 )
 

@@ -157,7 +157,7 @@ func TestValidateParams(t *testing.T) {
 	}
 	require.Error(t, ReservedKey(urlelicitation.URLParams{Key: RelayKey}))
 	require.NoError(t, ReservedKey(urlelicitation.URLParams{Key: "k"}))
-	require.Equal(t, "Sign in. Open "+exampleURL+" and then retry.", FallbackText(urlelicitation.URLParams{Message: signInMessage, URL: exampleURL}))
+	require.Equal(t, "Sign in. Retry from an MCP client that supports URL mode elicitation.", FallbackText(urlelicitation.URLParams{Message: signInMessage, URL: exampleURL}))
 }
 
 func TestBinding(t *testing.T) {
@@ -312,7 +312,8 @@ func TestServeWithoutURLSupportRunsTheToolAsIs(t *testing.T) {
 	res, err := Serve(t.Context(), elicitor(t, &plainSealer{}), fakeServer(nil, false, asking(&retries, toolError), nil))
 	require.NoError(t, err)
 	require.True(t, res.isError)
-	require.Contains(t, res.text, "URL input required: Sign in. Open "+exampleURL)
+	require.Equal(t, "URL input required: Sign in. "+NoURLSupport, res.text)
+	require.NotContains(t, res.text, exampleURL)
 }
 
 func TestServeOwnAnswerPassesThrough(t *testing.T) {
@@ -375,7 +376,7 @@ func TestCallOutsideServe(t *testing.T) {
 	}
 	_, err := Call(t.Context(), c)
 	require.ErrorIs(t, err, urlelicitation.ErrURLInputRequired)
-	require.EqualError(t, err, "URL input required: Sign in. Open "+exampleURL+" and then retry")
+	require.EqualError(t, err, "URL input required: Sign in. "+NoURLSupport)
 	require.NoError(t, PendingInput(t.Context()))
 
 	readErr := errors.New("form mode")

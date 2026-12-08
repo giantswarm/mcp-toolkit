@@ -199,7 +199,7 @@ func Call[R any](ctx context.Context, c Client[R]) (R, error) {
 	if r != nil {
 		r.record(target, relayed)
 	}
-	return zero, fmt.Errorf("%w: %s Open %s and then retry", urlelicitation.ErrURLInputRequired, relayed.Message, relayed.URL)
+	return zero, fmt.Errorf("%w: %s %s", urlelicitation.ErrURLInputRequired, relayed.Message, NoURLSupport)
 }
 
 // PendingInput returns an error wrapping [urlelicitation.ErrURLInputRequired]

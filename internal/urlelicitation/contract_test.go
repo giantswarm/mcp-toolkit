@@ -314,8 +314,9 @@ func TestContract(t *testing.T) {
 				require.NoError(t, res.err)
 				require.False(t, res.needsInput)
 				require.True(t, res.toolError)
-				require.Equal(t, signInMessage+" Open "+signInURL+" and then retry.", res.text)
-				require.Equal(t, []string{signInURL}, res.links)
+				require.Equal(t, signInMessage+" Retry from an MCP client that supports URL mode elicitation.", res.text)
+				require.NotContains(t, res.text, signInURL, "the URL does not reach the model")
+				require.Empty(t, res.links)
 
 				res = s.call(t, endpoint, plain, relayTool, goArgs, nil)
 				require.False(t, res.needsInput)

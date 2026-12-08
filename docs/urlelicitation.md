@@ -18,7 +18,9 @@ A tool calls `Result` first. When it returns an answer, the tool acts on it. Whe
 |---|---|
 | 2026-07-28, declares `elicitation.url` | An input required result with the elicitation and a sealed `requestState` |
 | 2025-11-25, declares `elicitation.url` | `URLElicitationRequiredError` (-32042) with a random `elicitationId` |
-| No URL mode support | A tool error with the message and the URL, and the URL as a `resource_link` from 2025-06-18 |
+| No URL mode support | A tool error with the message, asking for a client with URL mode support, without the URL |
+
+A caller without URL mode support never sees the URL. The client safeguards of the specification (show the full URL, highlight its domain, ask for consent, open it where the model cannot read it) apply only to the `url` field of an elicitation. A URL in a tool result reaches the model, which can rewrite it, and nothing checks it on the way to the person. The tool error asks for a client with URL mode support instead. `RelayCall`'s `ErrURLInputRequired` error leaves the URL out for the same reason.
 
 On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (see `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
 

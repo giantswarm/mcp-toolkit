@@ -196,9 +196,16 @@ func ValidateURL(raw string) error {
 }
 
 // FallbackText is the tool error text for a caller without URL mode support.
+// It leaves the URL out: the client safeguards of URL mode (full URL shown,
+// domain highlighted, consent, opened where the model cannot read it) apply
+// only to the url field of an elicitation, and a URL in a tool result reaches
+// the model, which can rewrite it.
 func FallbackText(p urlelicitation.URLParams) string {
-	return p.Message + " Open " + p.URL + " and then retry."
+	return p.Message + " " + NoURLSupport
 }
+
+// NoURLSupport tells the caller what it needs to continue.
+const NoURLSupport = "Retry from an MCP client that supports URL mode elicitation."
 
 // Binding returns an opaque identifier for a tools/call request, combining
 // the method, tool name and a digest of its arguments. encoding/json orders
