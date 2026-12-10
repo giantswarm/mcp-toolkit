@@ -38,7 +38,14 @@ const (
 	unrelatedArg  = "unrelated"
 )
 
-var errLapsed = errors.New("lapsed")
+// errExpired is how a sealer reports authentic state past its expiry, as
+// mcp-oauth's requeststate.ErrExpired does.
+var errExpired error = expiredError{}
+
+type expiredError struct{}
+
+func (expiredError) Error() string { return "expired state" }
+func (expiredError) Expired() bool { return true }
 
 // user stands in for the validated user type, such as mcp-oauth's
 // *providers.UserInfo.
@@ -72,7 +79,7 @@ func (f *fakeSealer) Open(u user, request, value string) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.lapsed {
-		return nil, errLapsed
+		return nil, errExpired
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(value)
 	if err != nil {
@@ -179,7 +186,6 @@ func lookup(c calledCall, name string) (text string, toolError, asks bool) {
 
 type setup struct {
 	disabled bool
-	expired  bool
 	sealer   *fakeSealer
 }
 
@@ -267,21 +273,12 @@ func TestContract(t *testing.T) {
 
 			t.Run("expired state elicits again", func(t *testing.T) {
 				sealer := &fakeSealer{}
-				endpoint, _ := serve(t, setup{expired: true, sealer: sealer})
+				endpoint, _ := serve(t, setup{sealer: sealer})
 				first := s.call(t, endpoint, alice, ownTool, nil, nil)
 				sealer.lapse()
 				res := s.call(t, endpoint, alice, ownTool, nil, first.answer(accept))
 				require.NoError(t, res.err)
 				require.True(t, res.needsInput)
-			})
-
-			t.Run("expired state without the expired option", func(t *testing.T) {
-				sealer := &fakeSealer{}
-				endpoint, _ := serve(t, setup{sealer: sealer})
-				first := s.call(t, endpoint, alice, ownTool, nil, nil)
-				sealer.lapse()
-				res := s.call(t, endpoint, alice, ownTool, nil, first.answer(accept))
-				require.True(t, res.invalidParams, "%v", res.err)
 			})
 
 			t.Run("disabled elicitor or no caller", func(t *testing.T) {

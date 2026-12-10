@@ -26,9 +26,7 @@
 //
 //	sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
 //	...
-//	elicitor, err := mcpgo.New(sealer,
-//		mcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
-//	)
+//	elicitor, err := mcpgo.New(sealer)
 //	...
 //	user, ok := handler.UserInfoFromContext(ctx)
 //	if !ok {
@@ -87,10 +85,10 @@ type Option = core.Option
 func WithTTL(ttl time.Duration) Option { return core.WithTTL(ttl) }
 
 // WithExpired tells which errors of the sealer's Open mean the state lapsed.
-// A retry with lapsed state is read as a first call, so the tool elicits
-// again; without this option it is rejected as
-// [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
-// New.
+// A nil predicate is rejected by New.
+//
+// Deprecated: Return an error with an Expired() bool method from the
+// sealer's Open instead, as [urlelicitation.Sealer] describes.
 func WithExpired(expired func(error) bool) Option { return core.WithExpired(expired) }
 
 // WithLogger sets the logger [RelayMiddleware] reports failed relays to. The
@@ -156,7 +154,7 @@ type Result struct {
 // Result reads the answer from a 2026-07-28 retry of the call. It returns nil
 // when the call is to be handled as a first call: no requestState (a first
 // call, or a retry on an earlier revision), lapsed state (see
-// [WithExpired]), or no input response under the key, which the
+// [urlelicitation.Sealer]), or no input response under the key, which the
 // specification answers by eliciting again. A returned error is meant to be
 // returned by the tool handler as is; it is an invalid params error.
 func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U) (*Result, error) {

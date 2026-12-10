@@ -53,7 +53,8 @@ func WithTTL(ttl time.Duration) Option {
 	}
 }
 
-// WithExpired tells which Sealer.Open errors mean the state lapsed.
+// WithExpired tells which Sealer.Open errors mean the state lapsed, in place
+// of [reportsExpired].
 func WithExpired(expired func(error) bool) Option {
 	return func(c *Config) { c.expired = expired }
 }
@@ -74,8 +75,7 @@ func New[U any](sealer urlelicitation.Sealer[U], opts ...Option) (*Elicitor[U], 
 	if IsNil(sealer) {
 		return nil, errors.New("urlelicitation: a sealer is required")
 	}
-	never := func(error) bool { return false }
-	e := &Elicitor[U]{sealer: sealer, Config: Config{ttl: urlelicitation.DefaultTTL, expired: never, log: slog.Default()}}
+	e := &Elicitor[U]{sealer: sealer, Config: Config{ttl: urlelicitation.DefaultTTL, expired: reportsExpired, log: slog.Default()}}
 	for _, opt := range opts {
 		if opt == nil {
 			return nil, errors.New("urlelicitation: an option must not be nil")
@@ -244,4 +244,11 @@ func IsNil(v any) bool {
 	default:
 		return false
 	}
+}
+
+// reportsExpired reads the Expired() bool method that urlelicitation.Sealer
+// documents for Open errors.
+func reportsExpired(err error) bool {
+	var lapsed interface{ Expired() bool }
+	return errors.As(err, &lapsed) && lapsed.Expired()
 }

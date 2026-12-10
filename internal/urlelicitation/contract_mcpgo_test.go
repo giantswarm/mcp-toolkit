@@ -24,11 +24,7 @@ func (mcpgoSDK) elicitor(t *testing.T, s setup) *mcpgo.Elicitor[user] {
 	if s.disabled {
 		return nil
 	}
-	var opts []mcpgo.Option
-	if s.expired {
-		opts = append(opts, mcpgo.WithExpired(func(err error) bool { return errors.Is(err, errLapsed) }))
-	}
-	e, err := mcpgo.New(s.sealer, opts...)
+	e, err := mcpgo.New(s.sealer)
 	require.NoError(t, err)
 	return e
 }

@@ -19,7 +19,6 @@ import (
 )
 
 var (
-	errLapsed          = errors.New("lapsed")
 	errMissingClientID = errors.New("missing client ID")
 )
 
@@ -60,7 +59,7 @@ func (f *fakeSealer) Open(u user, request, value string) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.lapsed {
-		return nil, errLapsed
+		return nil, expiredError{}
 	}
 	if f.openError != nil {
 		return nil, f.openError
@@ -220,7 +219,7 @@ func TestResultRejects(t *testing.T) {
 
 func TestResultAsFirstCall(t *testing.T) {
 	sealer := &fakeSealer{}
-	e := elicitor(t, sealer, mcpgo.WithExpired(func(err error) bool { return errors.Is(err, errLapsed) }))
+	e := elicitor(t, sealer)
 	ctx := modern(t, urlCap)
 	req := call(tool, argsA)
 	res, err := e.Elicit(ctx, req, alice, signIn, nil)
@@ -248,18 +247,12 @@ func TestResultAsFirstCall(t *testing.T) {
 	})
 }
 
-func TestResultLapsedWithoutExpiredOption(t *testing.T) {
-	sealer := &fakeSealer{}
-	e := elicitor(t, sealer)
-	ctx := modern(t, urlCap)
-	req := call(tool, argsA)
-	res, err := e.Elicit(ctx, req, alice, signIn, nil)
-	require.NoError(t, err)
+// expiredError is how a sealer reports authentic state past its expiry, as
+// mcp-oauth's requeststate.ErrExpired does.
+type expiredError struct{}
 
-	sealer.lapsed = true
-	_, err = e.Result(ctx, retry(req, res, "sign_in", mcp.ElicitationResponseActionAccept), alice)
-	requireInvalidParams(t, err, urlelicitation.ErrInvalidRequestState)
-}
+func (expiredError) Error() string { return "expired state" }
+func (expiredError) Expired() bool { return true }
 
 func TestElicitLegacy(t *testing.T) {
 	sealer := &fakeSealer{sealError: errMissingClientID}
