@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -136,6 +137,27 @@ func TestOpenRejects(t *testing.T) {
 	opened, err := elicitor(t, s, WithExpired(func(err error) bool { return errors.Is(err, errLapsed) })).Open("alice", "b", sealed)
 	require.NoError(t, err)
 	require.Nil(t, opened)
+}
+
+type expiryError bool
+
+func (e expiryError) Error() string { return "expiry" }
+func (e expiryError) Expired() bool { return bool(e) }
+
+func TestOpenLapsesByDefaultOnExpired(t *testing.T) {
+	s := &plainSealer{}
+	e := elicitor(t, s)
+	sealed, err := e.Seal("alice", "b", "k", nil)
+	require.NoError(t, err)
+
+	s.openErr = fmt.Errorf("open: %w", expiryError(true))
+	opened, err := e.Open("alice", "b", sealed)
+	require.NoError(t, err)
+	require.Nil(t, opened)
+
+	s.openErr = expiryError(false)
+	_, err = e.Open("alice", "b", sealed)
+	requireInvalid(t, err, expiryError(false))
 }
 
 func TestCheckAction(t *testing.T) {

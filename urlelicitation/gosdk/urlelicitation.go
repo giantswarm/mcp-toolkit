@@ -24,9 +24,7 @@
 // binds: mcp-oauth's requeststate.Sealer binds the issuer, subject, OAuth
 // client and current actor:
 //
-//	elicitor, err := gosdk.New(sealer,
-//		gosdk.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
-//	)
+//	elicitor, err := gosdk.New(sealer)
 //	...
 //	res, err := elicitor.Elicit(ctx, req, user, params, state)
 //
@@ -87,8 +85,9 @@ func WithTTL(ttl time.Duration) Option { return core.WithTTL(ttl) }
 
 // WithExpired tells which errors of the sealer's Open mean the state lapsed.
 // A retry with lapsed state is read as a first call, so the tool elicits
-// again; without this option it is rejected as
-// [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
+// again. Without this option an error that reports Expired() true, as
+// mcp-oauth's requeststate.ErrExpired does, lapses and any other is rejected
+// as [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
 // New.
 func WithExpired(expired func(error) bool) Option { return core.WithExpired(expired) }
 

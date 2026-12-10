@@ -53,7 +53,9 @@ func WithTTL(ttl time.Duration) Option {
 	}
 }
 
-// WithExpired tells which Sealer.Open errors mean the state lapsed.
+// WithExpired tells which Sealer.Open errors mean the state lapsed. Without it,
+// an error that reports Expired() true does, as mcp-oauth's requeststate.ErrExpired
+// does.
 func WithExpired(expired func(error) bool) Option {
 	return func(c *Config) { c.expired = expired }
 }
@@ -74,8 +76,7 @@ func New[U any](sealer urlelicitation.Sealer[U], opts ...Option) (*Elicitor[U], 
 	if IsNil(sealer) {
 		return nil, errors.New("urlelicitation: a sealer is required")
 	}
-	never := func(error) bool { return false }
-	e := &Elicitor[U]{sealer: sealer, Config: Config{ttl: urlelicitation.DefaultTTL, expired: never, log: slog.Default()}}
+	e := &Elicitor[U]{sealer: sealer, Config: Config{ttl: urlelicitation.DefaultTTL, expired: reportsExpired, log: slog.Default()}}
 	for _, opt := range opts {
 		if opt == nil {
 			return nil, errors.New("urlelicitation: an option must not be nil")
@@ -244,4 +245,11 @@ func IsNil(v any) bool {
 	default:
 		return false
 	}
+}
+
+// reportsExpired tells a lapsed state by the error's behaviour, so the
+// Sealer's package need not be imported.
+func reportsExpired(err error) bool {
+	var lapsed interface{ Expired() bool }
+	return errors.As(err, &lapsed) && lapsed.Expired()
 }

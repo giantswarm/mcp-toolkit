@@ -22,7 +22,7 @@ A tool calls `Result` first. When it returns an answer, the tool acts on it. Whe
 
 A caller without URL mode support never sees the URL. The specification's [Safe URL Handling](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation#safe-url-handling) rules for clients (show the full URL, highlight its domain, ask for consent, open it where the model cannot read it) apply only to the `url` field of a URL mode elicitation. A URL in a tool result reaches the model, which can rewrite it, and nothing checks it on the way to the person. The tool error asks for a client with URL mode support instead. The errors of `RelayCall` and `PendingInput` leave the URL out for the same reason: a tool may return their text in its result.
 
-On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (see `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
+On a 2026-07-28 retry, `Result` verifies the sealed state before reading the response. It returns nil, so the tool elicits again, when the call has no `requestState`, when the state lapsed (its error reports `Expired()` true, as mcp-oauth's `requeststate.ErrExpired` does, or matches `WithExpired`), or when the retry has no response under the key. Any other state it cannot verify is an invalid params error. An `accept` action means the person agreed to open the URL, not that they finished: the tool checks its own store and elicits again when the flow has not completed.
 
 The 2025-11-25 path sends no completion notification (the specification makes it optional), so the caller retries when the person says they are done, and the retry runs as a new call. This path and the fallback do not call the sealer and keep no application state. Tools serving those callers must authenticate the caller themselves and be able to restart from their arguments and server-side state.
 
@@ -59,7 +59,6 @@ The relay passes on only URL elicitations that called servers send as 2026-07-28
 
 ```go
 elicitor, err := mcpgo.New(sealer,
-    mcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
     mcpgo.WithLogger(log),
 )
 ...
@@ -87,7 +86,6 @@ The SDK has no tool middleware, so the relay wraps each tool handler before `Add
 
 ```go
 elicitor, err := gosdk.New(sealer,
-    gosdk.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
     gosdk.WithLogger(log),
 )
 ...

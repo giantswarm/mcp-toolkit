@@ -26,9 +26,7 @@
 //
 //	sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
 //	...
-//	elicitor, err := mcpgo.New(sealer,
-//		mcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
-//	)
+//	elicitor, err := mcpgo.New(sealer)
 //	...
 //	user, ok := handler.UserInfoFromContext(ctx)
 //	if !ok {
@@ -88,8 +86,9 @@ func WithTTL(ttl time.Duration) Option { return core.WithTTL(ttl) }
 
 // WithExpired tells which errors of the sealer's Open mean the state lapsed.
 // A retry with lapsed state is read as a first call, so the tool elicits
-// again; without this option it is rejected as
-// [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
+// again. Without this option an error that reports Expired() true, as
+// mcp-oauth's requeststate.ErrExpired does, lapses and any other is rejected
+// as [urlelicitation.ErrInvalidRequestState]. A nil predicate is rejected by
 // New.
 func WithExpired(expired func(error) bool) Option { return core.WithExpired(expired) }
 
