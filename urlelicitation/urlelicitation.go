@@ -22,6 +22,11 @@ import (
 // request, and opens it again for the same user and request. mcp-oauth's
 // requeststate.Sealer implements Sealer[*providers.UserInfo] and binds the
 // issuer, subject, OAuth client and current actor.
+//
+// Open reports authentic state past its expiry with an error that has an
+// Expired() bool method returning true, the way net.Error reports Timeout().
+// The SDK packages then elicit again instead of rejecting the call.
+// mcp-oauth's requeststate.ErrExpired does this from v1.32.0.
 type Sealer[U any] interface {
 	Seal(user U, request string, payload []byte, ttl time.Duration) (string, error)
 	Open(user U, request, sealed string) ([]byte, error)

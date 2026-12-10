@@ -31,11 +31,7 @@ func (gosdkSDK) elicitor(t *testing.T, s setup) *gosdk.Elicitor[user] {
 	if s.disabled {
 		return nil
 	}
-	var opts []gosdk.Option
-	if s.expired {
-		opts = append(opts, gosdk.WithExpired(func(err error) bool { return errors.Is(err, errLapsed) }))
-	}
-	e, err := gosdk.New(s.sealer, opts...)
+	e, err := gosdk.New(s.sealer)
 	require.NoError(t, err)
 	return e
 }
