@@ -158,6 +158,14 @@ func TestResolveReservedIsNotRetryable(t *testing.T) {
 	require.NotContains(t, err.Error(), "try again")
 }
 
+func TestResolveNotReportedWithEmptyReservedNamespace(t *testing.T) {
+	r := resolver([]runtime.Object{organization(t, reporting("", ""))})
+	r.ReservedNamespaces = append(r.ReservedNamespaces, "")
+	_, err := r.Resolve(t.Context(), manager, acme, true)
+	require.ErrorIs(t, err, ErrConflict)
+	require.ErrorContains(t, err, "try again")
+}
+
 func TestResolveFailedReview(t *testing.T) {
 	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionNoOpinion, "", errors.New("review timed out")

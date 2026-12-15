@@ -98,12 +98,12 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 	if ap := org.Spec.Capabilities.AgentPlatform; ap == nil || !ap.Enabled {
 		return nil, fmt.Errorf("%w: the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", ErrConflict, organization)
 	}
-	if slices.Contains(r.ReservedNamespaces, reported) {
-		return nil, fmt.Errorf("%w: organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", ErrConflict, organization, reported)
-	}
 	notReady := fmt.Errorf("%w: organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", ErrConflict, organization, space(public))
 	if reported == "" {
 		return nil, notReady
+	}
+	if slices.Contains(r.ReservedNamespaces, reported) {
+		return nil, fmt.Errorf("%w: organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", ErrConflict, organization, reported)
 	}
 	ns, err := r.Clientset.CoreV1().Namespaces().Get(ctx, reported, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
