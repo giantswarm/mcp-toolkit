@@ -5,7 +5,7 @@
 // namespace name.
 //
 // The Organization and the namespace are read with the manager's own
-// clients. The caller is admitted when its authorizer allows it to list the
+// clients. The caller is authorized when its authorizer allows it to list the
 // manager's member resource in that namespace, or to update the
 // Organization. The namespace must carry the labels agent-platform-operator
 // puts on the namespace it keeps for that very Organization
@@ -41,7 +41,7 @@ var organizations = orgv1alpha1.GroupVersion.WithResource("organizations")
 var (
 	// ErrInvalid: the arguments do not name an Organization.
 	ErrInvalid = errors.New("invalid organization")
-	// ErrNotFound: no such Organization, or the caller is not admitted to
+	// ErrNotFound: no such Organization, or the caller is not authorized for
 	// it. The two are not told apart, so an answer never reveals an
 	// organization the caller may not see.
 	ErrNotFound = errors.New("organization not found")
@@ -88,11 +88,11 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 		return nil, err
 	}
 	reported := ReportedNamespace(org, public)
-	admitted, err := r.admitted(ctx, caller, organization, reported)
+	authorized, err := r.authorized(ctx, caller, organization, reported)
 	if err != nil {
 		return nil, err
 	}
-	if !admitted {
+	if !authorized {
 		return nil, notFound(organization)
 	}
 	if ap := org.Spec.Capabilities.AgentPlatform; ap == nil || !ap.Enabled {
@@ -205,10 +205,10 @@ func IsNamespaceOf(ns *corev1.Namespace, org metav1.Object, public bool) bool {
 	return !spaced
 }
 
-// admitted reports whether the caller may list MemberResource in the
+// authorized reports whether the caller may list MemberResource in the
 // reported namespace, or may update the Organization. A person who reads a
 // public namespace needs no right on the cluster-scoped Organization.
-func (r *Resolver) admitted(ctx context.Context, caller authorizer.UnconditionalAuthorizer, organization, reported string) (bool, error) {
+func (r *Resolver) authorized(ctx context.Context, caller authorizer.UnconditionalAuthorizer, organization, reported string) (bool, error) {
 	if reported != "" {
 		member, err := allowed(ctx, caller, authorizer.AttributesRecord{
 			Namespace: reported, Verb: "list", APIGroup: r.MemberResource.Group, Resource: r.MemberResource.Resource, ResourceRequest: true,

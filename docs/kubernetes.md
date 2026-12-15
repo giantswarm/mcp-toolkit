@@ -154,7 +154,7 @@ ns, err := resolver.Resolve(ctx, clients.Authorizer(), "acme", false)
 1. The namespace is the one the Organization's status reports: the `agentPlatform` entry of
    `status.namespaces`, or `status.capabilities.agentPlatform.publicNamespace` for the public
    namespace (`ReportedNamespace`).
-2. The caller is admitted when its authorizer allows `list` on `MemberResource` in that namespace,
+2. The caller is authorized when its authorizer allows `list` on `MemberResource` in that namespace,
    or `update` on the Organization. Decisions follow `RequireAllowed`.
 3. `spec.capabilities.agentPlatform.enabled` must be true, and the namespace must not be one of
    `ReservedNamespaces`.
@@ -164,7 +164,7 @@ ns, err := resolver.Resolve(ctx, clients.Authorizer(), "acme", false)
    organization's.
 
 Errors are of the kinds `ErrInvalid` (the arguments name no Organization), `ErrNotFound` (no such
-Organization, or the caller is not admitted: the two are not told apart), `ErrConflict` (the
+Organization, or the caller is not authorized: the two are not told apart), `ErrConflict` (the
 Agent Platform is off, or the namespace is not ready or is reserved) and `ErrUnavailable` (a read
 or an access review failed), for `errors.Is`. Their text is only the detail, so a
 manager can add its own class to it without repeating the kind.

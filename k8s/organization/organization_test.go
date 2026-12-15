@@ -83,7 +83,7 @@ func resolver(objects []runtime.Object, namespaces ...runtime.Object) *Resolver 
 	return &Resolver{Dynamic: dyn, Clientset: fake.NewClientset(namespaces...), MemberResource: modelConfigs, ReservedNamespaces: []string{reserved}}
 }
 
-// allow admits the attributes match accepts.
+// allow allows the attributes match accepts.
 func allow(match func(authorizer.Attributes) bool) authorizer.UnconditionalAuthorizer {
 	return authorizer.AuthorizerFunc(func(_ context.Context, a authorizer.Attributes) (authorizer.Decision, string, error) {
 		if match(a) {
@@ -124,7 +124,7 @@ func TestResolve(t *testing.T) {
 		{name: "member, organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, want: private},
 		{name: "member, public namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPublic}, caller: memberOf(public), org: acme, public: true, want: public},
 		{name: "manager of the Organization", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: manager, org: acme, want: private},
-		{name: "member of the public namespace only is not admitted to the organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(public), org: acme, wantError: ErrNotFound},
+		{name: "member of the public namespace only is not authorized for the organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(public), org: acme, wantError: ErrNotFound},
 		{name: "stranger answers not found", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: stranger, org: acme, wantError: ErrNotFound},
 		{name: "no Organization", ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, wantError: ErrNotFound},
 		{name: "no organization", caller: manager, wantError: ErrInvalid},
