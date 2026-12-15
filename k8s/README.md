@@ -42,6 +42,25 @@ organization's namespace for a caller; see
 `ReviewAccess` is deprecated and removed in the next minor
 release.
 
+`ETag` and `CheckETag` refuse stale writes with an opaque etag, as
+[AIP-154](https://google.aip.dev/154) describes; see
+[Tool names, arguments and results](../docs/conventions.md#stale-writes-and-etag).
+
+- `ETag` returns the etag a get or list tool returns with an object: `W/`
+  followed by an opaque value built from the object's uid and generation. It
+  changes when the spec changes or the object is deleted and created again,
+  not when only the status or `resourceVersion` changes, so controllers cause
+  no false conflicts.
+- `CheckETag` checks the `etag` argument of an update tool against the object
+  the manager just read. An empty etag passes, as does the current one. Any
+  other value is a Conflict error (`apierrors.IsConflict` holds) for the
+  group-resource and name the manager gives, telling the caller to read the
+  object again.
+
+Neither function writes. After the check, the manager writes the object of the
+same read with that read's `resourceVersion`, so a write another writer made in
+between still gets the API server's own conflict.
+
 Run checks independently with `GOWORK=off go test -race ./...`. The tests in
 `envtest_test.go` skip unless `KUBEBUILDER_ASSETS` is set, and always with
 `-short`. `make test-envtest` at the repository root downloads the envtest
