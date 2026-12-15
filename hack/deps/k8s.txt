@@ -40,3 +40,12 @@ gopkg.in/evanphx/json-patch.v4
 gopkg.in/inf.v0
 go.yaml.in/yaml/v2
 go.yaml.in/yaml/v3
+
+# The API packages of the operators that write an Agent Platform
+# organization's contract (k8s/organization): the Organization kind and the
+# labels on its namespaces. Only their api/v1alpha1 packages are linked.
+github.com/giantswarm/agent-platform-operator
+github.com/giantswarm/organization-operator
+# organization-operator's api/v1alpha1 registers its types with
+# controller-runtime's pkg/scheme builder; nothing else of it is linked.
+sigs.k8s.io/controller-runtime

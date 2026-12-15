@@ -36,7 +36,10 @@ An evaluation error beside Allow is logged and does not refuse.
   what the application lists with its own client.
 
 Functions accept `authorizer.UnconditionalAuthorizer`, so any upstream
-authorizer works. `ReviewAccess` is deprecated and removed in the next minor
+authorizer works. `k8s/organization` resolves an Agent Platform
+organization's namespace for a caller; see
+[Agent Platform organizations](../docs/kubernetes.md#agent-platform-organizations).
+`ReviewAccess` is deprecated and removed in the next minor
 release.
 
 Run checks independently with `GOWORK=off go test -race ./...`. The tests in
