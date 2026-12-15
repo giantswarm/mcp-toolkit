@@ -9,6 +9,7 @@ import (
 	orgv1alpha1 "github.com/giantswarm/organization-operator/api/v1alpha1"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -83,7 +84,7 @@ func resolver(objects []runtime.Object, namespaces ...runtime.Object) *Resolver 
 	return &Resolver{Dynamic: dyn, Clientset: fake.NewClientset(namespaces...), MemberResource: modelConfigs, ReservedNamespaces: []string{reserved}}
 }
 
-// allow admits the attributes match accepts.
+// allow allows the attributes match accepts.
 func allow(match func(authorizer.Attributes) bool) authorizer.UnconditionalAuthorizer {
 	return authorizer.AuthorizerFunc(func(_ context.Context, a authorizer.Attributes) (authorizer.Decision, string, error) {
 		if match(a) {
@@ -124,7 +125,7 @@ func TestResolve(t *testing.T) {
 		{name: "member, organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, want: private},
 		{name: "member, public namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPublic}, caller: memberOf(public), org: acme, public: true, want: public},
 		{name: "manager of the Organization", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: manager, org: acme, want: private},
-		{name: "member of the public namespace only is not admitted to the organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(public), org: acme, wantError: ErrNotFound},
+		{name: "member of the public namespace only is not authorized for the organization namespace", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(public), org: acme, wantError: ErrNotFound},
 		{name: "stranger answers not found", objects: []runtime.Object{organization(t)}, ns: []runtime.Object{nsPrivate}, caller: stranger, org: acme, wantError: ErrNotFound},
 		{name: "no Organization", ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, wantError: ErrNotFound},
 		{name: "no organization", caller: manager, wantError: ErrInvalid},
@@ -167,12 +168,29 @@ func TestResolveNotReportedWithEmptyReservedNamespace(t *testing.T) {
 	require.ErrorContains(t, err, "try again")
 }
 
+func TestResolveDecidesAuthorizationFirst(t *testing.T) {
+	_, err := resolver([]runtime.Object{organization(t, disabled)}).Resolve(t.Context(), stranger, acme, false)
+	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is off")
+	_, err = resolver([]runtime.Object{organization(t, reporting("", ""))}).Resolve(t.Context(), stranger, acme, false)
+	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is not ready")
+}
+
 func TestResolveFailedReview(t *testing.T) {
 	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionNoOpinion, "", errors.New("review timed out")
 	})
 	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
 	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestResolveKeepsTheCause(t *testing.T) {
+	refused := apierrors.NewUnauthorized("token expired")
+	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
+		return authorizer.DecisionNoOpinion, "", refused
+	})
+	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.True(t, apierrors.IsUnauthorized(err), "the API server's refusal stays in the chain")
 }
 
 func TestResolveAllowBesideError(t *testing.T) {

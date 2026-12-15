@@ -5,7 +5,7 @@
 // namespace name.
 //
 // The Organization and the namespace are read with the manager's own
-// clients. The caller is admitted when its authorizer allows it to list the
+// clients. The caller is authorized when its authorizer allows it to list the
 // manager's member resource in that namespace, or to update the
 // Organization. The namespace must carry the labels agent-platform-operator
 // puts on the namespace it keeps for that very Organization
@@ -41,9 +41,11 @@ var organizations = orgv1alpha1.GroupVersion.WithResource("organizations")
 var (
 	// ErrInvalid: the arguments do not name an Organization.
 	ErrInvalid = errors.New("invalid organization")
-	// ErrNotFound: no such Organization, or the caller is not admitted to
+	// ErrNotFound: no such Organization, or the caller is not authorized for
 	// it. The two are not told apart, so an answer never reveals an
-	// organization the caller may not see.
+	// organization the caller may not see. Resolve decides authorization
+	// before anything else it checks, so every other answer, ErrConflict
+	// included, goes only to an authorized caller.
 	ErrNotFound = errors.New("organization not found")
 	// ErrConflict: the Agent Platform is off for the organization, its
 	// namespace is not reported yet or does not carry its labels, or the
@@ -88,32 +90,32 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 		return nil, err
 	}
 	reported := ReportedNamespace(org, public)
-	admitted, err := r.admitted(ctx, caller, organization, reported)
+	authorized, err := r.authorized(ctx, caller, organization, reported)
 	if err != nil {
 		return nil, err
 	}
-	if !admitted {
+	if !authorized {
 		return nil, notFound(organization)
 	}
 	if ap := org.Spec.Capabilities.AgentPlatform; ap == nil || !ap.Enabled {
 		return nil, errorf(ErrConflict, "the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", organization)
 	}
-	notReady := errorf(ErrConflict, "organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", organization, space(public))
 	if reported == "" {
-		return nil, notReady
+		return nil, errorf(ErrConflict, "organization %s is not ready yet: agent-platform-operator has not reported its %s (%s); nothing was read or written, try again shortly", organization, space(public), reportedField(public))
 	}
 	if slices.Contains(r.ReservedNamespaces, reported) {
 		return nil, errorf(ErrConflict, "organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", organization, reported)
 	}
+	notLabelled := errorf(ErrConflict, "organization %s is not ready yet: its %s %s does not exist yet or does not carry the organization's labels; nothing was read or written, try again shortly", organization, space(public), reported)
 	ns, err := r.Clientset.CoreV1().Namespaces().Get(ctx, reported, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
-		return nil, notReady
+		return nil, notLabelled
 	}
 	if err != nil {
-		return nil, errorf(ErrUnavailable, "read namespace %s: %v", reported, err)
+		return nil, errorf(ErrUnavailable, "read namespace %s: %w", reported, err)
 	}
 	if !IsNamespaceOf(ns, org, public) {
-		return nil, notReady
+		return nil, notLabelled
 	}
 	return ns, nil
 }
@@ -127,31 +129,40 @@ func (r *Resolver) organization(ctx context.Context, name string) (*orgv1alpha1.
 		return nil, notFound(name)
 	}
 	if err != nil {
-		return nil, errorf(ErrUnavailable, "read Organization %s: %v", name, err)
+		return nil, errorf(ErrUnavailable, "read Organization %s: %w", name, err)
 	}
 	var org orgv1alpha1.Organization
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(u.Object, &org); err != nil {
-		return nil, errorf(ErrUnavailable, "decode Organization %s: %v", name, err)
+		return nil, errorf(ErrUnavailable, "decode Organization %s: %w", name, err)
 	}
 	return &org, nil
 }
 
 // kindError is an error of kind whose text is only its detail: the kind is
-// for errors.Is, not repeated in the text the caller reads.
+// for errors.Is, not repeated in the text the caller reads. A cause wrapped
+// with %w stays in the chain for errors.Is and errors.As.
 type kindError struct {
 	kind error
-	msg  string
+	err  error
 }
 
-func (e *kindError) Error() string { return e.msg }
-func (e *kindError) Unwrap() error { return e.kind }
+func (e *kindError) Error() string   { return e.err.Error() }
+func (e *kindError) Unwrap() []error { return []error{e.kind, e.err} }
 
 func errorf(kind error, format string, args ...any) error {
-	return &kindError{kind: kind, msg: fmt.Sprintf(format, args...)}
+	return &kindError{kind: kind, err: fmt.Errorf(format, args...)}
 }
 
 func notFound(name string) error {
 	return errorf(ErrNotFound, "organization %s not found", name)
+}
+
+// reportedField is where org's status reports the namespace.
+func reportedField(public bool) string {
+	if public {
+		return "status.capabilities.agentPlatform.publicNamespace"
+	}
+	return "the agentPlatform entry of status.namespaces"
 }
 
 func space(public bool) string {
@@ -205,10 +216,10 @@ func IsNamespaceOf(ns *corev1.Namespace, org metav1.Object, public bool) bool {
 	return !spaced
 }
 
-// admitted reports whether the caller may list MemberResource in the
+// authorized reports whether the caller may list MemberResource in the
 // reported namespace, or may update the Organization. A person who reads a
 // public namespace needs no right on the cluster-scoped Organization.
-func (r *Resolver) admitted(ctx context.Context, caller authorizer.UnconditionalAuthorizer, organization, reported string) (bool, error) {
+func (r *Resolver) authorized(ctx context.Context, caller authorizer.UnconditionalAuthorizer, organization, reported string) (bool, error) {
 	if reported != "" {
 		member, err := allowed(ctx, caller, authorizer.AttributesRecord{
 			Namespace: reported, Verb: "list", APIGroup: r.MemberResource.Group, Resource: r.MemberResource.Resource, ResourceRequest: true,
@@ -232,6 +243,6 @@ func allowed(ctx context.Context, caller authorizer.UnconditionalAuthorizer, att
 	case apierrors.IsForbidden(err):
 		return false, nil
 	default:
-		return false, errorf(ErrUnavailable, "access review: %v", err)
+		return false, errorf(ErrUnavailable, "access review: %w", err)
 	}
 }
