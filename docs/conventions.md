@@ -87,6 +87,14 @@ The check reports a hint that is missing on the wire and a tool that is both rea
 
 The check sees that an output schema is declared, not what a handler returns. Both SDKs validate the answer against it: with mcp-go, build the server with `server.WithOutputSchemaValidation()`; the official SDK validates the output of tools added with its typed `mcp.AddTool`.
 
+### Stale writes and `etag`
+
+An object that a get or list tool returns carries `etag`, an opaque string. A tool that updates an existing object takes an optional `etag` argument with the value the caller read, and refuses a stale one as a conflict: the object changed since the caller read it, so the caller reads it again and makes the change on what it holds now. Without `etag` the update is not checked. This follows [AIP-154](https://google.aip.dev/154); callers carry the string and need to know nothing about Kubernetes.
+
+Tools do not use `generation`, `resourceVersion`, `expectedGeneration` or `ifMatch` for this. A recreated object starts again at generation 1, and `resourceVersion` moves on every status update, so controllers would cause false conflicts. Servers that use these names today move to `etag` with the steps of [Renaming an existing tool or argument](#renaming-an-existing-tool-or-argument); `CheckServerConventions` does not report them yet, during that overlap.
+
+For Kubernetes objects, `k8s.ETag` and `k8s.CheckETag` in `github.com/giantswarm/mcp-toolkit/k8s` build and check the etag; see [its README](../k8s/README.md).
+
 ### Names an upstream provider owns
 
 A tool a server passes through from another provider keeps that provider's names, so clients that know the upstream tool still find it. List it in `Conventions.UpstreamNames`: its tool and argument names are skipped, but the specification's name rules, the annotations and the output schema still apply. When the upstream tool lacks annotations, add true ones where the server registers it.
