@@ -28,6 +28,10 @@ func TestETagIsWeakAndStable(t *testing.T) {
 	require.True(t, strings.HasPrefix(etag, "W/"), "etag %q is not weak", etag)
 	require.Greater(t, len(etag), len("W/"))
 	require.Equal(t, etag, ETag(etagObject("uid-1", 3, "100", "Active")))
+	// base64url of the first 18 bytes of SHA-256("uid-27/3"), with "-" and "_"
+	// where standard base64 has "+" and "/": the encoding connector-manager
+	// issues, so etags stay valid when a manager adopts this helper.
+	require.Equal(t, "W/nOKZ40-8vADwUn_CSdq3nVR4", ETag(etagObject("uid-27", 3, "100", "Active")))
 }
 
 func TestETagChangesWithGeneration(t *testing.T) {
