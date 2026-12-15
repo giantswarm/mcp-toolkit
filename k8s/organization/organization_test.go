@@ -143,6 +143,7 @@ func TestResolve(t *testing.T) {
 			ns, err := resolver(tt.objects, tt.ns...).Resolve(t.Context(), tt.caller, tt.org, tt.public)
 			if tt.wantError != nil {
 				require.ErrorIs(t, err, tt.wantError)
+				require.NotContains(t, err.Error(), tt.wantError.Error(), "the text is only the detail")
 				return
 			}
 			require.NoError(t, err)

@@ -36,8 +36,8 @@ import (
 // organizations is the cluster-scoped Organization resource.
 var organizations = orgv1alpha1.GroupVersion.WithResource("organizations")
 
-// The kinds of Resolve's errors, for errors.Is. Each error's text is written
-// for the person calling the manager's tool.
+// The kinds of Resolve's errors, for errors.Is. An error's text is only its
+// detail, written for the person calling the manager's tool.
 var (
 	// ErrInvalid: the arguments do not name an Organization.
 	ErrInvalid = errors.New("invalid organization")
@@ -78,10 +78,10 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 		return nil, errors.New("organization: the caller's authorizer is required")
 	}
 	if organization == "" {
-		return nil, fmt.Errorf("%w: organization (the name of its Organization) is required", ErrInvalid)
+		return nil, errorf(ErrInvalid, "organization (the name of its Organization) is required")
 	}
 	if msgs := validation.IsDNS1123Subdomain(organization); len(msgs) > 0 {
-		return nil, fmt.Errorf("%w: organization %q is not the name of an Organization", ErrInvalid, organization)
+		return nil, errorf(ErrInvalid, "organization %q is not the name of an Organization", organization)
 	}
 	org, err := r.organization(ctx, organization)
 	if err != nil {
@@ -96,21 +96,21 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 		return nil, notFound(organization)
 	}
 	if ap := org.Spec.Capabilities.AgentPlatform; ap == nil || !ap.Enabled {
-		return nil, fmt.Errorf("%w: the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", ErrConflict, organization)
+		return nil, errorf(ErrConflict, "the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", organization)
 	}
-	notReady := fmt.Errorf("%w: organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", ErrConflict, organization, space(public))
+	notReady := errorf(ErrConflict, "organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", organization, space(public))
 	if reported == "" {
 		return nil, notReady
 	}
 	if slices.Contains(r.ReservedNamespaces, reported) {
-		return nil, fmt.Errorf("%w: organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", ErrConflict, organization, reported)
+		return nil, errorf(ErrConflict, "organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", organization, reported)
 	}
 	ns, err := r.Clientset.CoreV1().Namespaces().Get(ctx, reported, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return nil, notReady
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: read namespace %s: %v", ErrUnavailable, reported, err)
+		return nil, errorf(ErrUnavailable, "read namespace %s: %v", reported, err)
 	}
 	if !IsNamespaceOf(ns, org, public) {
 		return nil, notReady
@@ -127,17 +127,31 @@ func (r *Resolver) organization(ctx context.Context, name string) (*orgv1alpha1.
 		return nil, notFound(name)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: read Organization %s: %v", ErrUnavailable, name, err)
+		return nil, errorf(ErrUnavailable, "read Organization %s: %v", name, err)
 	}
 	var org orgv1alpha1.Organization
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(u.Object, &org); err != nil {
-		return nil, fmt.Errorf("%w: decode Organization %s: %v", ErrUnavailable, name, err)
+		return nil, errorf(ErrUnavailable, "decode Organization %s: %v", name, err)
 	}
 	return &org, nil
 }
 
+// kindError is an error of kind whose text is only its detail: the kind is
+// for errors.Is, not repeated in the text the caller reads.
+type kindError struct {
+	kind error
+	msg  string
+}
+
+func (e *kindError) Error() string { return e.msg }
+func (e *kindError) Unwrap() error { return e.kind }
+
+func errorf(kind error, format string, args ...any) error {
+	return &kindError{kind: kind, msg: fmt.Sprintf(format, args...)}
+}
+
 func notFound(name string) error {
-	return fmt.Errorf("%w: organization %s not found", ErrNotFound, name)
+	return errorf(ErrNotFound, "organization %s not found", name)
 }
 
 func space(public bool) string {
@@ -218,6 +232,6 @@ func allowed(ctx context.Context, caller authorizer.UnconditionalAuthorizer, att
 	case apierrors.IsForbidden(err):
 		return false, nil
 	default:
-		return false, fmt.Errorf("%w: access review: %v", ErrUnavailable, err)
+		return false, errorf(ErrUnavailable, "access review: %v", err)
 	}
 }

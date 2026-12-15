@@ -163,7 +163,8 @@ ns, err := resolver.Resolve(ctx, clients.Authorizer(), "acme", false)
    (`IsNamespaceOf`). A namespace without the UID label, or being deleted, is not the
    organization's.
 
-Errors wrap `ErrInvalid` (the arguments name no Organization), `ErrNotFound` (no such
+Errors are of the kinds `ErrInvalid` (the arguments name no Organization), `ErrNotFound` (no such
 Organization, or the caller is not admitted: the two are not told apart), `ErrConflict` (the
 Agent Platform is off, or the namespace is not ready or is reserved) and `ErrUnavailable` (a read
-or an access review failed).
+or an access review failed), for `errors.Is`. Their text is only the detail, so a
+manager can add its own class to it without repeating the kind.
