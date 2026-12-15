@@ -100,22 +100,22 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 	if ap := org.Spec.Capabilities.AgentPlatform; ap == nil || !ap.Enabled {
 		return nil, errorf(ErrConflict, "the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", organization)
 	}
-	notReady := errorf(ErrConflict, "organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", organization, space(public))
 	if reported == "" {
-		return nil, notReady
+		return nil, errorf(ErrConflict, "organization %s is not ready yet: agent-platform-operator has not reported its %s (%s); nothing was read or written, try again shortly", organization, space(public), reportedField(public))
 	}
 	if slices.Contains(r.ReservedNamespaces, reported) {
 		return nil, errorf(ErrConflict, "organization %s reports namespace %s, which is reserved for the platform; nothing was read or written", organization, reported)
 	}
+	notLabelled := errorf(ErrConflict, "organization %s is not ready yet: its %s %s does not exist yet or does not carry the organization's labels; nothing was read or written, try again shortly", organization, space(public), reported)
 	ns, err := r.Clientset.CoreV1().Namespaces().Get(ctx, reported, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
-		return nil, notReady
+		return nil, notLabelled
 	}
 	if err != nil {
 		return nil, errorf(ErrUnavailable, "read namespace %s: %w", reported, err)
 	}
 	if !IsNamespaceOf(ns, org, public) {
-		return nil, notReady
+		return nil, notLabelled
 	}
 	return ns, nil
 }
@@ -155,6 +155,14 @@ func errorf(kind error, format string, args ...any) error {
 
 func notFound(name string) error {
 	return errorf(ErrNotFound, "organization %s not found", name)
+}
+
+// reportedField is where org's status reports the namespace.
+func reportedField(public bool) string {
+	if public {
+		return "status.capabilities.agentPlatform.publicNamespace"
+	}
+	return "the agentPlatform entry of status.namespaces"
 }
 
 func space(public bool) string {
