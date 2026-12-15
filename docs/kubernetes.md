@@ -131,3 +131,39 @@ To filter a list the application reads, use `AuthorizedNamespaces` with `list` a
 Its log line names the user under `user`, using the same projection as the audit record. `ForToken`
 refuses a missing token before any request is made. The module never falls back to the
 application's credentials.
+
+## Agent Platform organizations
+
+`github.com/giantswarm/mcp-toolkit/k8s/organization` finds the namespace of an Agent Platform
+organization for a manager's tool. A tool names the organization by its Organization
+(`security.giantswarm.io/v1alpha1`, organization-operator) and says whether the call goes to the
+organization's public namespace. It never takes a namespace name.
+
+```go
+resolver := &organization.Resolver{
+	Dynamic:            own.Dynamic,   // the manager's own clients
+	Clientset:          own.Clientset,
+	MemberResource:     schema.GroupResource{Group: "kagent.dev", Resource: "modelconfigs"},
+	ReservedNamespaces: []string{platformNamespace},
+}
+ns, err := resolver.Resolve(ctx, clients.Authorizer(), "acme", false)
+```
+
+`Resolve` reads the Organization and the namespace with the manager's own clients:
+
+1. The namespace is the one the Organization's status reports: the `agentPlatform` entry of
+   `status.namespaces`, or `status.capabilities.agentPlatform.publicNamespace` for the public
+   namespace (`ReportedNamespace`).
+2. The caller is admitted when its authorizer allows `list` on `MemberResource` in that namespace,
+   or `update` on the Organization. Decisions follow `RequireAllowed`.
+3. `spec.capabilities.agentPlatform.enabled` must be true, and the namespace must not be one of
+   `ReservedNamespaces`.
+4. The namespace must carry the labels agent-platform-operator puts on it: the Organization's name
+   and UID, and `agent-platform.giantswarm.io/space: public` on the public namespace only
+   (`IsNamespaceOf`). A namespace without the UID label, or being deleted, is not the
+   organization's.
+
+Errors wrap `ErrInvalid` (the arguments name no Organization), `ErrNotFound` (no such
+Organization, or the caller is not admitted: the two are not told apart), `ErrConflict` (the
+Agent Platform is off, or the namespace is not ready or is reserved) and `ErrUnavailable` (a read
+or an access review failed).
