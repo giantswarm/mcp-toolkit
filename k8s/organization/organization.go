@@ -110,7 +110,7 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalA
 		return nil, notReady
 	}
 	if err != nil {
-		return nil, errorf(ErrUnavailable, "read namespace %s: %v", reported, err)
+		return nil, errorf(ErrUnavailable, "read namespace %s: %w", reported, err)
 	}
 	if !IsNamespaceOf(ns, org, public) {
 		return nil, notReady
@@ -127,27 +127,28 @@ func (r *Resolver) organization(ctx context.Context, name string) (*orgv1alpha1.
 		return nil, notFound(name)
 	}
 	if err != nil {
-		return nil, errorf(ErrUnavailable, "read Organization %s: %v", name, err)
+		return nil, errorf(ErrUnavailable, "read Organization %s: %w", name, err)
 	}
 	var org orgv1alpha1.Organization
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(u.Object, &org); err != nil {
-		return nil, errorf(ErrUnavailable, "decode Organization %s: %v", name, err)
+		return nil, errorf(ErrUnavailable, "decode Organization %s: %w", name, err)
 	}
 	return &org, nil
 }
 
 // kindError is an error of kind whose text is only its detail: the kind is
-// for errors.Is, not repeated in the text the caller reads.
+// for errors.Is, not repeated in the text the caller reads. A cause wrapped
+// with %w stays in the chain for errors.Is and errors.As.
 type kindError struct {
 	kind error
-	msg  string
+	err  error
 }
 
-func (e *kindError) Error() string { return e.msg }
-func (e *kindError) Unwrap() error { return e.kind }
+func (e *kindError) Error() string   { return e.err.Error() }
+func (e *kindError) Unwrap() []error { return []error{e.kind, e.err} }
 
 func errorf(kind error, format string, args ...any) error {
-	return &kindError{kind: kind, msg: fmt.Sprintf(format, args...)}
+	return &kindError{kind: kind, err: fmt.Errorf(format, args...)}
 }
 
 func notFound(name string) error {
@@ -232,6 +233,6 @@ func allowed(ctx context.Context, caller authorizer.UnconditionalAuthorizer, att
 	case apierrors.IsForbidden(err):
 		return false, nil
 	default:
-		return false, errorf(ErrUnavailable, "access review: %v", err)
+		return false, errorf(ErrUnavailable, "access review: %w", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	orgv1alpha1 "github.com/giantswarm/organization-operator/api/v1alpha1"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -173,6 +174,16 @@ func TestResolveFailedReview(t *testing.T) {
 	})
 	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
 	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestResolveKeepsTheCause(t *testing.T) {
+	refused := apierrors.NewUnauthorized("token expired")
+	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
+		return authorizer.DecisionNoOpinion, "", refused
+	})
+	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.True(t, apierrors.IsUnauthorized(err), "the API server's refusal stays in the chain")
 }
 
 func TestResolveAllowBesideError(t *testing.T) {

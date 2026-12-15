@@ -167,4 +167,5 @@ Errors are of the kinds `ErrInvalid` (the arguments name no Organization), `ErrN
 Organization, or the caller is not authorized: the two are not told apart), `ErrConflict` (the
 Agent Platform is off, or the namespace is not ready or is reserved) and `ErrUnavailable` (a read
 or an access review failed), for `errors.Is`. Their text is only the detail, so a
-manager can add its own class to it without repeating the kind.
+manager can add its own class to it without repeating the kind, and the cause of a failed read or
+review stays in the chain (`apierrors.IsUnauthorized` holds for a refused token).
