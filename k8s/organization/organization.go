@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -143,7 +144,7 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.Authorizer, o 
 		return nil, fmt.Errorf("%w: the Agent Platform is not enabled for organization %s (its Organization's spec.capabilities.agentPlatform.enabled is not true); nothing was read or written", ErrConflict, name)
 	}
 	notReady := fmt.Errorf("%w: organization %s is not ready yet: agent-platform-operator has not reported its %s, or it does not carry the organization's labels; nothing was read or written, try again shortly", ErrConflict, name, o.space())
-	if reported == "" || r.reserved(reported) {
+	if reported == "" || slices.Contains(r.Reserved, reported) {
 		return nil, notReady
 	}
 	ns, err := r.Clientset.CoreV1().Namespaces().Get(ctx, reported, metav1.GetOptions{})
@@ -161,15 +162,6 @@ func (r *Resolver) Resolve(ctx context.Context, caller authorizer.Authorizer, o 
 
 func notFound(name string) error {
 	return fmt.Errorf("%w: organization %s not found", ErrNotFound, name)
-}
-
-func (r *Resolver) reserved(ns string) bool {
-	for _, n := range r.Reserved {
-		if n == ns {
-			return true
-		}
-	}
-	return false
 }
 
 // namespaceIn is org's namespace of the space public chooses as its status
