@@ -36,7 +36,19 @@ An evaluation error beside Allow is logged and does not refuse.
   what the application lists with its own client.
 
 Functions accept `authorizer.UnconditionalAuthorizer`, so any upstream
-authorizer works. `ReviewAccess` is deprecated and removed in the next minor
+authorizer works.
+
+`k8s/organization` resolves the namespace of an Agent Platform organization,
+named by its Organization (`security.giantswarm.io/v1alpha1`) and whether the
+call goes to its public namespace (`Owner`). `Resolver` reads the
+Organization and the namespace with the manager's own clients. `Resolve`
+admits the caller if it may list the manager's `Member` resource in that
+namespace or update the Organization, asked through the caller's authorizer.
+The namespace must carry the Organization's name and UID labels, and the
+public label exactly on the public namespace (`KeptFor`), and must not be one
+of `Reserved`. Errors wrap `ErrInvalid`, `ErrNotFound` (also for an
+organization the caller is not admitted to), `ErrConflict` and
+`ErrUnavailable`. `ReviewAccess` is deprecated and removed in the next minor
 release.
 
 Run checks independently with `GOWORK=off go test -race ./...`. The tests in
