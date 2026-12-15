@@ -168,6 +168,13 @@ func TestResolveNotReportedWithEmptyReservedNamespace(t *testing.T) {
 	require.ErrorContains(t, err, "try again")
 }
 
+func TestResolveDecidesAuthorizationFirst(t *testing.T) {
+	_, err := resolver([]runtime.Object{organization(t, disabled)}).Resolve(t.Context(), stranger, acme, false)
+	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is off")
+	_, err = resolver([]runtime.Object{organization(t, reporting("", ""))}).Resolve(t.Context(), stranger, acme, false)
+	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is not ready")
+}
+
 func TestResolveFailedReview(t *testing.T) {
 	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionNoOpinion, "", errors.New("review timed out")

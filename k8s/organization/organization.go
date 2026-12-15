@@ -43,7 +43,9 @@ var (
 	ErrInvalid = errors.New("invalid organization")
 	// ErrNotFound: no such Organization, or the caller is not authorized for
 	// it. The two are not told apart, so an answer never reveals an
-	// organization the caller may not see.
+	// organization the caller may not see. Resolve decides authorization
+	// before anything else it checks, so every other answer, ErrConflict
+	// included, goes only to an authorized caller.
 	ErrNotFound = errors.New("organization not found")
 	// ErrConflict: the Agent Platform is off for the organization, its
 	// namespace is not reported yet or does not carry its labels, or the
