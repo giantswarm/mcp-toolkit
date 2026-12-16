@@ -1,4 +1,4 @@
-// Package k8s constructs caller-bound Kubernetes clients and access reviews.
+// Package k8s constructs Kubernetes clients and performs discovery and access reviews.
 package k8s
 
 import (
@@ -26,6 +26,31 @@ type Clients struct {
 	Discovery discovery.DiscoveryInterface
 }
 
+// NewClients builds instrumented typed, dynamic and discovery clients using
+// the credentials, rate limits and transport settings in config.
+func NewClients(config *rest.Config) (*Clients, error) {
+	if config == nil || config.Host == "" {
+		return nil, fmt.Errorf("kubernetes endpoint configuration is required")
+	}
+	config = rest.CopyConfig(config)
+	config.Wrap(func(transport http.RoundTripper) http.RoundTripper {
+		return otelhttp.NewTransport(transport)
+	})
+	dynamicClient, err := dynamic.NewForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("dynamic client: %w", err)
+	}
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("discovery client: %w", err)
+	}
+	clientset, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("clientset: %w", err)
+	}
+	return &Clients{Clientset: clientset, Dynamic: dynamicClient, Discovery: discoveryClient}, nil
+}
+
 type cachedClients struct {
 	clients *Clients
 	expires time.Time
@@ -50,9 +75,6 @@ func NewUserClients(base *rest.Config, wrapper transport.WrapperFunc) (*UserClie
 	}
 	configuration := rest.AnonymousClientConfig(base)
 	configuration.WrapTransport = wrapper
-	configuration.Wrap(func(transport http.RoundTripper) http.RoundTripper {
-		return otelhttp.NewTransport(transport)
-	})
 	return &UserClients{configuration: configuration, cache: make(map[[32]byte]cachedClients)}, nil
 }
 
@@ -76,19 +98,10 @@ func (c *UserClients) ForToken(token string) (*Clients, error) {
 	}
 	configuration := rest.CopyConfig(c.configuration)
 	configuration.BearerToken = token
-	dynamicClient, err := dynamic.NewForConfig(configuration)
+	clients, err := NewClients(configuration)
 	if err != nil {
-		return nil, fmt.Errorf("caller dynamic client: %w", err)
+		return nil, fmt.Errorf("caller %w", err)
 	}
-	discoveryClient, err := discovery.NewDiscoveryClientForConfig(configuration)
-	if err != nil {
-		return nil, fmt.Errorf("caller discovery client: %w", err)
-	}
-	clientset, err := kubernetes.NewForConfig(configuration)
-	if err != nil {
-		return nil, fmt.Errorf("caller clientset: %w", err)
-	}
-	clients := &Clients{Clientset: clientset, Dynamic: dynamicClient, Discovery: discoveryClient}
 	expires := tokenExpiry(token)
 	if !expires.IsZero() && !now.Before(expires) {
 		return clients, nil

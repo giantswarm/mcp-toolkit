@@ -21,6 +21,44 @@ import (
 	"k8s.io/client-go/rest"
 )
 
+func TestNewClientsInstrumentsConfiguredCredentialsAndTransport(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		assert.Equal(t, "Bearer application-token", request.Header.Get("Authorization"))
+		assert.Equal(t, []string{"configured"}, request.Header.Values("X-Client-Wrapper"))
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"gitVersion":"v1.34.0"}`))
+	}))
+	t.Cleanup(server.Close)
+	config := &rest.Config{
+		Host:        server.URL,
+		BearerToken: "application-token",
+		WrapTransport: func(next http.RoundTripper) http.RoundTripper {
+			return testTransport(func(request *http.Request) (*http.Response, error) {
+				withHeader := request.Clone(request.Context())
+				withHeader.Header.Add("X-Client-Wrapper", "configured")
+				return next.RoundTrip(withHeader)
+			})
+		},
+	}
+	_, err := NewClients(config)
+	require.NoError(t, err)
+	clients, err := NewClients(config)
+	require.NoError(t, err)
+
+	recorder := tracetest.NewSpanRecorder()
+	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { require.NoError(t, tracerProvider.Shutdown(context.WithoutCancel(t.Context()))) })
+	ctx, parent := tracerProvider.Tracer("test").Start(t.Context(), "tool call")
+	defer parent.End()
+	version, err := discovery.ToDiscoveryInterfaceWithContext(clients.Discovery).ServerVersionWithContext(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "v1.34.0", version.GitVersion)
+	spans := recorder.Ended()
+	require.Len(t, spans, 1)
+	require.Equal(t, trace.SpanKindClient, spans[0].SpanKind())
+	require.Equal(t, parent.SpanContext(), spans[0].Parent())
+}
+
 func TestUserClientsInstrumentHTTPRequests(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
 	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))

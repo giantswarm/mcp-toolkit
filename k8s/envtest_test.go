@@ -18,6 +18,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apiserver/pkg/authentication/user"
 	"k8s.io/apiserver/pkg/authorization/authorizer"
 	"k8s.io/client-go/kubernetes"
@@ -79,6 +80,20 @@ func requireAPIServer(t *testing.T) *envtestCluster {
 		t.Skip("envtest needs KUBEBUILDER_ASSETS and does not run with -short")
 	}
 	return apiServer
+}
+
+func TestEnvtestDiscoverCoreResourceVersion(t *testing.T) {
+	cluster := requireAPIServer(t)
+	clients, err := NewClients(cluster.admin)
+	require.NoError(t, err)
+
+	resource := schema.GroupResource{Resource: configMaps}
+	version, err := DiscoverResourceVersion(t.Context(), clients.Discovery, resource)
+	require.NoError(t, err)
+	require.Equal(t, "v1", version)
+	configMap, err := clients.Dynamic.Resource(resource.WithVersion(version)).Namespace(envtestNamespace).Get(t.Context(), configMapName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, configMapName, configMap.GetName())
 }
 
 // provisionCallers creates two ServiceAccounts and returns TokenRequest tokens
