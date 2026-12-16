@@ -6,9 +6,20 @@ dial, throttling and timeout settings while removing base credentials.
 Root toolkit consumers do not acquire client-go dependencies.
 
 `NewUserClients` accepts a base REST configuration and an optional transport
-wrapper. The wrapper must be credential-free, such as a diagnostic or tracing
-wrapper. An opaque base transport or wrapper may contain credentials, so
-client-go drops those; pass the approved wrapper explicitly.
+wrapper. The wrapper must be credential-free. An opaque base transport or
+wrapper may contain credentials, so client-go drops those; pass the approved
+wrapper explicitly.
+
+The typed, dynamic and discovery clients use OpenTelemetry HTTP client
+instrumentation around the supplied wrapper. Remove any existing
+`otelhttp` wrapper when adopting this factory to avoid duplicate spans and
+metrics. Pass the tool call's context to Kubernetes to retain trace parentage.
+For discovery, use client-go's
+`discovery.ToDiscoveryInterfaceWithContext` and the context-aware methods.
+Spans use the parent span's provider when available, or the global tracer
+provider. The `http.client.request.duration` histogram uses the global meter
+provider. The configured propagator controls which headers are sent to the
+Kubernetes API. Applications configure telemetry recording, export and logs.
 
 `ForToken` requires a nonempty caller token for typed, dynamic and discovery
 clients. Its bounded cache hashes token keys and evicts entries at token expiry.
