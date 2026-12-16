@@ -28,8 +28,8 @@ github.com/fxamacker/cbor/v2 v2.9.1 h1:2rWm8B193Ll4VdjsJY28jxs70IdDsHRWgQYAI80+r
 github.com/fxamacker/cbor/v2 v2.9.1/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
 github.com/giantswarm/agent-platform-operator v0.9.4 h1:iLm5SNFwTsUEk8RUNhPLjwKYy+1YpcN1nyzJR+m2jeg=
 github.com/giantswarm/agent-platform-operator v0.9.4/go.mod h1:qH9ETG1XFzdN3bclvtubNpbzYnieIVefRK0oHzC/wIA=
-github.com/giantswarm/organization-operator v1.6.5-0.20261210083011-27720310c6f7 h1:WudCA/Z523r+50ByYzOGCc8aiqmgZ2ncAopgMUOH08k=
-github.com/giantswarm/organization-operator v1.6.5-0.20261210083011-27720310c6f7/go.mod h1:kLr7uRGK+A+nXXYhrKdQFqjxyPXzHNUiIApySLktc8E=
+github.com/giantswarm/organization-operator v1.6.5-0.20261215121055-27a39c3e92b2 h1:FEErsZf8bHmN8C7wTAdPawfDXDp+ar1h0jcdijaLc/g=
+github.com/giantswarm/organization-operator v1.6.5-0.20261215121055-27a39c3e92b2/go.mod h1:hfAG2Qm+vMmTfoMX/o2TYI3/FJBp5sSY21IWr5cgq4M=
 github.com/go-logr/logr v1.4.4 h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=
 github.com/go-logr/logr v1.4.4/go.mod h1:9T104GzyrTigFIr8wt5mBrctHMim0Nb2HLGrmQ40KvY=
 github.com/go-logr/stdr v1.2.2 h1:hSWxHoqTgW2S2qGc0LTAI563KZ5YKYRhT3MFKZMbjag=

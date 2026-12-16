@@ -4,7 +4,7 @@ go 1.26.7
 
 require (
 	github.com/giantswarm/agent-platform-operator v0.9.4
-	github.com/giantswarm/organization-operator v1.6.5-0.20261210083011-27720310c6f7
+	github.com/giantswarm/organization-operator v1.6.5-0.20261215121055-27a39c3e92b2
 	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.37.4
 	k8s.io/apimachinery v0.37.4
