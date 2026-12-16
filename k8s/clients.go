@@ -42,9 +42,8 @@ type UserClients struct {
 }
 
 // NewUserClients removes base credentials. wrapper explicitly augments the
-// caller's transport and must not inject credentials of its own. Every request
-// is an OpenTelemetry client span, a child of the span in its context, through
-// the global tracer provider; the span covers wrapper.
+// caller's transport and must not inject credentials of its own or add
+// OpenTelemetry HTTP instrumentation. HTTP instrumentation runs around wrapper.
 func NewUserClients(base *rest.Config, wrapper transport.WrapperFunc) (*UserClients, error) {
 	if base == nil || base.Host == "" {
 		return nil, fmt.Errorf("kubernetes endpoint configuration is required")

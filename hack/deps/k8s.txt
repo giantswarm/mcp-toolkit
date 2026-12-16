@@ -14,8 +14,7 @@ sigs.k8s.io/randfill
 sigs.k8s.io/structured-merge-diff/v6
 sigs.k8s.io/yaml
 
-# otelhttp makes each request a client span; the OpenTelemetry API and its
-# dependencies come with it. No SDK or exporter: the consumer installs those.
+# otelhttp provides HTTP client instrumentation. The SDK is used in tests.
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
 go.opentelemetry.io/otel
 go.opentelemetry.io/otel/log

@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,25 +13,23 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
+	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
 )
 
-func recordSpans(t *testing.T) *tracetest.SpanRecorder {
-	t.Helper()
+func TestUserClientsTraceDiscoveryRequest(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
-	previousProvider, previousPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
-	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { require.NoError(t, tracerProvider.Shutdown(context.WithoutCancel(t.Context()))) })
+	previousPropagator := otel.GetTextMapPropagator()
 	otel.SetTextMapPropagator(propagation.TraceContext{})
-	t.Cleanup(func() {
-		otel.SetTracerProvider(previousProvider)
-		otel.SetTextMapPropagator(previousPropagator)
-	})
-	return recorder
-}
+	t.Cleanup(func() { otel.SetTextMapPropagator(previousPropagator) })
 
-func TestACallerRequestIsAClientSpanAroundTheWrapper(t *testing.T) {
-	recorder := recordSpans(t)
-	api := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	apiTraceparent := make(chan string, 1)
+	api := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		assert.Equal(t, "Bearer caller-token", request.Header.Get("Authorization"))
+		assert.Equal(t, "/version", request.URL.Path)
+		apiTraceparent <- request.Header.Get("Traceparent")
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write([]byte(`{"major":"1","minor":"34","gitVersion":"v1.34.0"}`))
 	}))
@@ -46,10 +45,11 @@ func TestACallerRequestIsAClientSpanAroundTheWrapper(t *testing.T) {
 	clients, err := cache.ForToken("caller-token")
 	require.NoError(t, err)
 
-	ctx, call := otel.Tracer("test").Start(t.Context(), "tool call")
-	_, err = clients.Clientset.Discovery().RESTClient().Get().AbsPath("/version").Do(ctx).Raw()
+	ctx, call := tracerProvider.Tracer("test").Start(t.Context(), "tool call")
+	version, err := discovery.ToDiscoveryInterfaceWithContext(clients.Discovery).ServerVersionWithContext(ctx)
 	call.End()
 	require.NoError(t, err)
+	assert.Equal(t, "v1.34.0", version.GitVersion)
 
 	var requests []sdktrace.ReadOnlySpan
 	for _, span := range recorder.Ended() {
@@ -60,4 +60,5 @@ func TestACallerRequestIsAClientSpanAroundTheWrapper(t *testing.T) {
 	require.Len(t, requests, 1)
 	assert.Equal(t, call.SpanContext().SpanID(), requests[0].Parent().SpanID())
 	assert.Contains(t, traceparent, requests[0].SpanContext().SpanID().String())
+	assert.Equal(t, traceparent, <-apiTraceparent)
 }
