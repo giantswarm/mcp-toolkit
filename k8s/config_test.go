@@ -10,7 +10,8 @@ import (
 )
 
 func TestLoadRESTConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "kubeconfig")
+	directory := t.TempDir()
+	path := filepath.Join(directory, "kubeconfig")
 	require.NoError(t, os.WriteFile(path, []byte(`
 apiVersion: v1
 kind: Config
@@ -35,10 +36,27 @@ users:
 	require.NoError(t, err)
 	require.Equal(t, "https://first.example.test", config.Host)
 
+	contextsPath := filepath.Join(directory, "contexts")
+	require.NoError(t, os.WriteFile(contextsPath, []byte(`
+apiVersion: v1
+kind: Config
+contexts:
+- name: merged
+  context: {cluster: second, user: test}
+`), 0o600))
+	t.Setenv("KUBECONFIG", path+string(os.PathListSeparator)+contextsPath)
+	config, err = LoadRESTConfig(RESTConfigOptions{ContextName: "merged"})
+	require.NoError(t, err)
+	require.Equal(t, "https://second.example.test", config.Host)
+	require.Equal(t, "test-token", config.BearerToken)
+
 	config, err = LoadRESTConfig(RESTConfigOptions{KubeconfigPath: path, ContextName: "second"})
 	require.NoError(t, err)
 	require.Equal(t, "https://second.example.test", config.Host)
 	require.Equal(t, "test-token", config.BearerToken)
+
+	_, err = LoadRESTConfig(RESTConfigOptions{KubeconfigPath: path, ContextName: "merged"})
+	require.ErrorContains(t, err, "merged")
 
 	_, err = LoadRESTConfig(RESTConfigOptions{ContextName: "unknown"})
 	require.ErrorContains(t, err, "unknown")
