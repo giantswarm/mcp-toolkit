@@ -42,15 +42,17 @@ type UserClients struct {
 }
 
 // NewUserClients removes base credentials. wrapper explicitly augments the
-// caller's transport and must not inject credentials of its own or add
-// OpenTelemetry HTTP instrumentation. HTTP instrumentation runs around wrapper.
+// caller's transport and must not inject credentials of its own.
+// OpenTelemetry instruments requests outside wrapper.
 func NewUserClients(base *rest.Config, wrapper transport.WrapperFunc) (*UserClients, error) {
 	if base == nil || base.Host == "" {
 		return nil, fmt.Errorf("kubernetes endpoint configuration is required")
 	}
 	configuration := rest.AnonymousClientConfig(base)
 	configuration.WrapTransport = wrapper
-	configuration.Wrap(func(next http.RoundTripper) http.RoundTripper { return otelhttp.NewTransport(next) })
+	configuration.Wrap(func(transport http.RoundTripper) http.RoundTripper {
+		return otelhttp.NewTransport(transport)
+	})
 	return &UserClients{configuration: configuration, cache: make(map[[32]byte]cachedClients)}, nil
 }
 
