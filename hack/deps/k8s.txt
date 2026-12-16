@@ -39,8 +39,6 @@ github.com/json-iterator/go
 github.com/modern-go/concurrent
 github.com/modern-go/reflect2
 github.com/munnerz/goautoneg
-# client-go's clientcmd uses pflag for kubeconfig loading and overrides.
-github.com/spf13/pflag
 github.com/x448/float16
 golang.org/x/net
 golang.org/x/oauth2

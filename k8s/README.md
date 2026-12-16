@@ -5,11 +5,6 @@ client-go's `rest.AnonymousClientConfig` to retain endpoint, trust, proxy,
 dial, throttling and timeout settings while removing base credentials.
 Root toolkit consumers do not acquire client-go dependencies.
 
-`LoadRESTConfig` loads a kubeconfig or selects in-cluster credentials. An
-explicit kubeconfig path or context prevents fallback to in-cluster
-credentials. Applications set their user agent and rate limits on the
-resulting config.
-
 `NewClients` builds instrumented typed, dynamic and discovery clients using
 the identity, transport and rate-limit settings in a REST config. Use it with
 a trusted config when the application explicitly selects its own identity.
