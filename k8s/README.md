@@ -10,6 +10,12 @@ wrapper. The wrapper must be credential-free, such as a diagnostic or tracing
 wrapper. An opaque base transport or wrapper may contain credentials, so
 client-go drops those; pass the approved wrapper explicitly.
 
+Every request of a caller's clients is an OpenTelemetry client span (otelhttp),
+a child of the span in the request's context, so a tool call's trace shows its
+Kubernetes requests. The span covers the wrapper. It uses the global tracer
+provider and propagator, which `telemetry/tracing.Init` installs; without them
+nothing is recorded.
+
 `ForToken` requires a nonempty caller token for typed, dynamic and discovery
 clients. Its bounded cache hashes token keys and evicts entries at token expiry.
 Expiry parsing controls caching only. Expired tokens still reach Kubernetes

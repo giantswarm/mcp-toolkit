@@ -14,6 +14,18 @@ sigs.k8s.io/randfill
 sigs.k8s.io/structured-merge-diff/v6
 sigs.k8s.io/yaml
 
+# otelhttp makes each request a client span; the OpenTelemetry API and its
+# dependencies come with it. No SDK or exporter: the consumer installs those.
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+go.opentelemetry.io/otel
+go.opentelemetry.io/otel/log
+go.opentelemetry.io/otel/metric
+go.opentelemetry.io/otel/trace
+go.opentelemetry.io/auto/sdk
+github.com/cespare/xxhash/v2
+github.com/felixge/httpsnoop
+github.com/go-logr/stdr
+
 # Dependencies of the Kubernetes modules.
 github.com/davecgh/go-spew
 github.com/emicklei/go-restful/v3
