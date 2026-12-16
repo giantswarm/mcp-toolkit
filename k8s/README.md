@@ -1,9 +1,19 @@
-# Kubernetes caller clients
+# Kubernetes clients
 
 `github.com/giantswarm/mcp-toolkit/k8s` is an independent Go module. It uses
 client-go's `rest.AnonymousClientConfig` to retain endpoint, trust, proxy,
 dial, throttling and timeout settings while removing base credentials.
 Root toolkit consumers do not acquire client-go dependencies.
+
+`LoadRESTConfig` loads a kubeconfig or selects in-cluster credentials. An
+explicit kubeconfig path or context prevents fallback to in-cluster
+credentials. Applications set their user agent and rate limits on the
+resulting config.
+
+`NewClients` builds instrumented typed, dynamic and discovery clients using
+the identity, transport and rate-limit settings in a REST config. Use it with
+a trusted config when the application explicitly selects its own identity.
+Use `NewUserClients` for operations that must run as the caller.
 
 `NewUserClients` accepts a base REST configuration and an optional transport
 wrapper. The wrapper must be credential-free. An opaque base transport or
@@ -24,8 +34,11 @@ Kubernetes API. Applications configure telemetry recording, export and logs.
 `ForToken` requires a nonempty caller token for typed, dynamic and discovery
 clients. Its bounded cache hashes token keys and evicts entries at token expiry.
 Expiry parsing controls caching only. Expired tokens still reach Kubernetes
-unchanged, where authentication is enforced. Application clients are selected
-explicitly by the consumer and are outside this module.
+unchanged, where authentication is enforced.
+
+`DiscoverResourceVersion` finds the version serving a group and resource,
+checking the preferred version first. It uses context-aware client-go
+discovery and distinguishes a missing resource from failed version lookups.
 
 `Clients.Authorizer` returns an upstream `authorizer.Authorizer`
 (`k8s.io/apiserver/pkg/authorization/authorizer`) that decides for the
