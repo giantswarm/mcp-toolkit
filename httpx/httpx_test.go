@@ -2,6 +2,7 @@ package httpx_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -214,4 +215,32 @@ func TestRunShutdownFactoryValidationAndBindFailure(t *testing.T) {
 	err = httpx.RunWithShutdownContext(t.Context(), &http.Server{Addr: listener.Addr().String(), ReadHeaderTimeout: time.Second}, time.Second, func() context.Context { calls++; return t.Context() })
 	require.Error(t, err)
 	require.Zero(t, calls)
+}
+
+func TestRunWithShutdownUsesCallback(t *testing.T) {
+	shutdownError := errors.New("shutdown failed")
+	for _, testCase := range []struct {
+		name string
+		err  error
+	}{
+		{name: "drains the listener"},
+		{name: "returns drain errors", err: shutdownError},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			process, cancelProcess := context.WithTimeout(t.Context(), 5*time.Second)
+			t.Cleanup(cancelProcess)
+			callbacks := make(chan time.Time, 1)
+			_, _, cancel, done := startServer(t, http.NotFoundHandler(), func(ctx context.Context, server *http.Server) error {
+				return httpx.RunWithShutdown(ctx, server, time.Minute, func() context.Context { return process }, func(drain context.Context) error {
+					deadline, _ := drain.Deadline()
+					callbacks <- deadline
+					return errors.Join(server.Shutdown(drain), testCase.err)
+				})
+			})
+			cancel()
+			deadline, _ := process.Deadline()
+			require.Equal(t, deadline, receive(t, callbacks))
+			require.ErrorIs(t, receive(t, done), testCase.err)
+		})
+	}
 }
