@@ -26,8 +26,8 @@ github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S
 github.com/fsnotify/fsnotify v1.9.0/go.mod h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=
 github.com/fxamacker/cbor/v2 v2.9.1 h1:2rWm8B193Ll4VdjsJY28jxs70IdDsHRWgQYAI80+rMQ=
 github.com/fxamacker/cbor/v2 v2.9.1/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
-github.com/giantswarm/agent-platform-operator v0.9.4 h1:iLm5SNFwTsUEk8RUNhPLjwKYy+1YpcN1nyzJR+m2jeg=
-github.com/giantswarm/agent-platform-operator v0.9.4/go.mod h1:qH9ETG1XFzdN3bclvtubNpbzYnieIVefRK0oHzC/wIA=
+github.com/giantswarm/agent-platform-operator v0.9.6 h1:Y9SYFTivAj3LnFTDvZyEjiEha4D+SwGoc3tWkgElkA0=
+github.com/giantswarm/agent-platform-operator v0.9.6/go.mod h1:YtJX7L7SPghKaBHW716ZtSxzvqw63ZHWxmSA3Pp4AXs=
 github.com/giantswarm/organization-operator v1.6.5-0.20261215121055-27a39c3e92b2 h1:FEErsZf8bHmN8C7wTAdPawfDXDp+ar1h0jcdijaLc/g=
 github.com/giantswarm/organization-operator v1.6.5-0.20261215121055-27a39c3e92b2/go.mod h1:hfAG2Qm+vMmTfoMX/o2TYI3/FJBp5sSY21IWr5cgq4M=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=
