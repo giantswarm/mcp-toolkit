@@ -60,6 +60,12 @@ if errors.Is(err, context.DeadlineExceeded) {
 A zero timeout uses the five-second default. The caller retains the shutdown
 deadline error when combining it with a connection closure error.
 
+Use `httpx.RunWithShutdown` when a transport owns graceful shutdown. For
+mark3labs/mcp-go, give the transport the same `*http.Server` through
+`WithStreamableHTTPServer` and pass the transport's `Shutdown` method. The
+transport ends MCP streams and drains the shared listener within the caller's
+deadline.
+
 The caller controls resource ordering:
 
 1. Revoke readiness before canceling the serving context.
