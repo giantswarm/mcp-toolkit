@@ -3,7 +3,7 @@ module github.com/giantswarm/mcp-toolkit/k8s
 go 1.26.7
 
 require (
-	github.com/giantswarm/agent-platform-operator v0.9.8
+	github.com/giantswarm/agent-platform-operator v0.9.9
 	github.com/giantswarm/organization-operator v1.6.5-0.20261218075624-6755a22b2fac
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
