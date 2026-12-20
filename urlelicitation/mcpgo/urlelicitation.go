@@ -38,14 +38,14 @@
 // interaction, such as authorizing a third party the server holds a grant
 // of, returns an error that [URLElicitationRequiredMiddleware] turns into
 // the elicitation of its URL; the retry's accepted answer is in the tool's
-// context ([ResultFromContext]). A server that serves 2025-11-25 callers
-// keeps their sessions, bound to the caller, with [CallerBoundSessions], so
+// context ([ElicitationResultFromContext]). A server that serves 2025-11-25 callers
+// keeps their sessions, bound to the caller, with [CallerBoundLegacySessionOptions], so
 // the URL mode they declared at initialize is known on their calls:
 //
 //	s := server.NewMCPServer("name", "version",
-//		server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, handler.UserInfoFromContext, ask)),
+//		server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, inputKey, userFrom, urlForError)),
 //	)
-//	h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundSessions(owner, time.Hour)...)
+//	h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundLegacySessionOptions(owner, time.Hour)...)
 //
 // A server that calls other MCP servers on its caller's behalf relays their
 // URL elicitations with [RelayMiddleware] on the server and [RelayCall] for

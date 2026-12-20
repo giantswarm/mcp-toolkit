@@ -14,42 +14,43 @@ import (
 
 // URLElicitationRequiredMiddleware asks a tool's caller to open a URL when the
 // tool cannot go on without an out-of-band interaction, such as a
-// third-party authorization the server holds for the caller. caller returns
-// the validated caller and false when there is none; ask returns the URL
-// mode elicitation a tool's Go error asks for, and false for any other
-// error.
+// third-party authorization the server holds for the caller. inputKey names
+// the request in inputRequests and scopes the retry to this middleware.
+// caller returns the validated caller and false when there is none.
+// urlForError returns the message and URL for a recognized tool error.
 //
 // With a caller:
 //
 //   - A 2026-07-28 retry is read with [Elicitor.Result]: its error is
 //     returned as is; decline or cancel does not run the tool and answers a
 //     tool error; accept runs the tool with the answer in its context
-//     ([ResultFromContext]). A retry whose state lapsed runs as a first call.
-//   - When the tool returns an error that ask accepts, the caller gets
+//     ([ElicitationResultFromContext]). Other input keys pass through.
+//     A retry whose state lapsed runs as a first call.
+//   - When the tool returns an error that urlForError accepts, the caller gets
 //     [Elicitor.Elicit]'s answer in its place: an InputRequiredResult from
 //     2026-07-28, URLElicitationRequiredError (-32042) at 2025-11-25 with
 //     URL mode declared, else a tool error without the URL.
 //
-// Without a caller, or with a nil e, the tool's answer passes through. A nil
-// caller or ask with a non-nil e panics.
-func URLElicitationRequiredMiddleware[U any](e *Elicitor[U], caller func(context.Context) (U, bool), ask func(error) (urlelicitation.URLParams, bool)) server.ToolHandlerMiddleware {
-	if e != nil && (caller == nil || ask == nil) {
-		panic("urlelicitation: URLElicitationRequiredMiddleware needs a caller and an ask function")
+// Without a caller, or with a nil elicitor, the tool's answer passes through.
+// A configured elicitor requires a caller, a URL mapper and a non-reserved key.
+func URLElicitationRequiredMiddleware[U any](elicitor *Elicitor[U], inputKey string, caller func(context.Context) (U, bool), urlForError func(error) (message, url string, ok bool)) server.ToolHandlerMiddleware {
+	if elicitor != nil && (caller == nil || urlForError == nil || inputKey == "" || inputKey == core.RelayKey) {
+		panic("urlelicitation: URLElicitationRequiredMiddleware needs a caller, a URL mapper and a non-reserved input key")
 	}
 	return func(next server.ToolHandlerFunc) server.ToolHandlerFunc {
 		return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			if e == nil {
+			if elicitor == nil {
 				return next(ctx, req)
 			}
 			who, ok := caller(ctx)
 			if !ok || core.IsNil(who) {
 				return next(ctx, req)
 			}
-			answer, err := e.Result(ctx, req, who)
+			answer, err := elicitor.Result(ctx, req, who)
 			if err != nil {
 				return nil, err
 			}
-			if answer != nil {
+			if answer != nil && answer.Key == inputKey {
 				if answer.Action != mcp.ElicitationResponseActionAccept {
 					return mcp.NewToolResultError(notAccepted(answer.Action)), nil
 				}
@@ -59,11 +60,11 @@ func URLElicitationRequiredMiddleware[U any](e *Elicitor[U], caller func(context
 			if err == nil {
 				return res, nil
 			}
-			params, ok := ask(err)
+			message, url, ok := urlForError(err)
 			if !ok {
 				return res, err
 			}
-			return e.Elicit(ctx, req, who, params, nil)
+			return elicitor.Elicit(ctx, req, who, urlelicitation.URLParams{Key: inputKey, Message: message, URL: url}, nil)
 		}
 	}
 }
@@ -78,16 +79,16 @@ func notAccepted(action mcp.ElicitationResponseAction) string {
 
 type resultKey struct{}
 
-// ResultFromContext returns the accepted answer of the 2026-07-28 retry
+// ElicitationResultFromContext returns the accepted answer of the 2026-07-28 retry
 // [URLElicitationRequiredMiddleware] runs the tool for, and false on a first
 // call. Accept means the person agreed to open the URL, not that the flow
 // behind it completed: the tool checks its own store.
-func ResultFromContext(ctx context.Context) (*Result, bool) {
+func ElicitationResultFromContext(ctx context.Context) (*Result, bool) {
 	answer, ok := ctx.Value(resultKey{}).(*Result)
 	return answer, ok && answer != nil
 }
 
-// CallerBoundSessions are the streamable HTTP options of a server that asks
+// CallerBoundLegacySessionOptions are the Streamable HTTP options of a server that asks
 // with URL mode elicitation and also serves 2025-11-25 callers: a 2025-11-25
 // caller declares URL mode at initialize, so its session is kept with the
 // capabilities it declared, idle sessions are removed after idle, and each
@@ -98,12 +99,13 @@ func ResultFromContext(ctx context.Context) (*Result, bool) {
 //
 // owner returns a value the caller cannot choose, such as the issuer,
 // subject and actor of its validated token; a nil owner panics, since it
-// would leave the sessions unbound. A 2026-07-28 request has no
+// would leave the sessions unbound. Authentication runs before the transport.
+// idle must be positive. A 2026-07-28 request has no
 // session and stands alone. Sessions live on the replica that created them,
 // so more than one replica needs requests routed to the session's replica.
-func CallerBoundSessions(owner func(*http.Request) string, idle time.Duration) []server.StreamableHTTPOption {
-	if owner == nil {
-		panic("urlelicitation: CallerBoundSessions needs an owner function")
+func CallerBoundLegacySessionOptions(owner func(*http.Request) string, idle time.Duration) []server.StreamableHTTPOption {
+	if owner == nil || idle <= 0 {
+		panic("urlelicitation: CallerBoundLegacySessionOptions needs an owner function and a positive idle timeout")
 	}
 	return []server.StreamableHTTPOption{
 		server.WithStateful(true),

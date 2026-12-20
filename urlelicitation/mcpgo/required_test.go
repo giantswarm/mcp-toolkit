@@ -15,7 +15,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/require"
 
-	"github.com/giantswarm/mcp-toolkit/urlelicitation"
+	core "github.com/giantswarm/mcp-toolkit/internal/urlelicitation"
 	"github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 )
 
@@ -23,11 +23,11 @@ import (
 // party; askConnect turns it into the elicitation of its connect URL.
 var errConnect = errors.New("authorization required")
 
-func askConnect(err error) (urlelicitation.URLParams, bool) {
+func askConnect(err error) (string, string, bool) {
 	if errors.Is(err, errConnect) {
-		return signIn, true
+		return signIn.Message, signIn.URL, true
 	}
-	return urlelicitation.URLParams{}, false
+	return "", "", false
 }
 
 const connectTool = "read_source"
@@ -37,7 +37,7 @@ const connectTool = "read_source"
 type connectHandler struct{ seen *mcpgo.Result }
 
 func (h *connectHandler) handle(ctx context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	answer, ok := mcpgo.ResultFromContext(ctx)
+	answer, ok := mcpgo.ElicitationResultFromContext(ctx)
 	if !ok {
 		return nil, errConnect
 	}
@@ -47,7 +47,7 @@ func (h *connectHandler) handle(ctx context.Context, _ mcp.CallToolRequest) (*mc
 
 func requiredMiddleware(t *testing.T, e *mcpgo.Elicitor[user]) server.ToolHandlerMiddleware {
 	t.Helper()
-	return mcpgo.URLElicitationRequiredMiddleware(e, userFrom, askConnect)
+	return mcpgo.URLElicitationRequiredMiddleware(e, signIn.Key, userFrom, askConnect)
 }
 
 func withUser(ctx context.Context, u user) context.Context {
@@ -142,9 +142,38 @@ func TestURLElicitationRequiredRefusesAnotherCallersState(t *testing.T) {
 
 func TestURLElicitationRequiredMiddlewareNeedsItsFunctions(t *testing.T) {
 	e := elicitor(t, &fakeSealer{})
-	require.Panics(t, func() { mcpgo.URLElicitationRequiredMiddleware(e, nil, askConnect) })
-	require.Panics(t, func() { mcpgo.URLElicitationRequiredMiddleware[user](e, userFrom, nil) })
-	require.NotPanics(t, func() { mcpgo.URLElicitationRequiredMiddleware[user](nil, nil, nil) })
+	require.Panics(t, func() { mcpgo.URLElicitationRequiredMiddleware(e, signIn.Key, nil, askConnect) })
+	require.Panics(t, func() { mcpgo.URLElicitationRequiredMiddleware(e, signIn.Key, userFrom, nil) })
+	require.Panics(t, func() { mcpgo.URLElicitationRequiredMiddleware(e, core.RelayKey, userFrom, askConnect) })
+	require.NotPanics(t, func() { mcpgo.URLElicitationRequiredMiddleware[user](nil, "", nil, nil) })
+}
+
+func TestURLElicitationRequiredLeavesOtherAnswersToTheirHandler(t *testing.T) {
+	e := elicitor(t, &fakeSealer{})
+	params := signIn
+	params.Key = "other-authorization"
+	ctx := withUser(modern(t, urlCap), alice)
+	req := call(connectTool, argsA)
+	first, err := e.Elicit(ctx, req, alice, params, nil)
+	require.NoError(t, err)
+	for _, action := range []mcp.ElicitationResponseAction{mcp.ElicitationResponseActionAccept, mcp.ElicitationResponseActionDecline} {
+		t.Run(string(action), func(t *testing.T) {
+			handled := false
+			handle := requiredMiddleware(t, e)(func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				handled = true
+				_, ok := mcpgo.ElicitationResultFromContext(ctx)
+				require.False(t, ok)
+				answer, err := e.Result(ctx, req, alice)
+				require.NoError(t, err)
+				require.Equal(t, action, answer.Action)
+				return mcp.NewToolResultText("handled"), nil
+			})
+			result, err := handle(ctx, retry(req, first, params.Key, action))
+			require.NoError(t, err)
+			require.False(t, result.IsError)
+			require.True(t, handled)
+		})
+	}
 }
 
 // connectServer serves connectTool behind the middleware over streamable
@@ -152,7 +181,7 @@ func TestURLElicitationRequiredMiddlewareNeedsItsFunctions(t *testing.T) {
 func connectServer(t *testing.T, opts ...server.StreamableHTTPOption) string {
 	t.Helper()
 	e := elicitor(t, &fakeSealer{})
-	s := server.NewMCPServer("connect", "1", server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(e, userFrom, askConnect)))
+	s := server.NewMCPServer("connect", "1", server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(e, signIn.Key, userFrom, askConnect)))
 	s.AddTool(mcp.NewTool(connectTool), (&connectHandler{}).handle)
 	h := server.NewStreamableHTTPServer(s, opts...)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -163,6 +192,17 @@ func connectServer(t *testing.T, opts ...server.StreamableHTTPOption) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL + "/mcp"
+}
+
+func TestURLElicitationRequiredModernHTTPRoundTrip(t *testing.T) {
+	client := alicePerson.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...))
+	first, err := callTool(t, client, connectTool, nil, mcp.MultiRoundTripParams{})
+	require.NoError(t, err)
+	require.Equal(t, signIn.URL, first.InputRequests[signIn.Key].Elicitation.URL)
+	result, err := callTool(t, client, connectTool, nil, answerTo(t, first, mcp.ElicitationResponseActionAccept))
+	require.NoError(t, err)
+	require.False(t, result.NeedsInput())
+	require.Equal(t, "read", textOf(result))
 }
 
 func ownerOf(r *http.Request) string {
@@ -184,7 +224,7 @@ func TestCallerBoundSessionsLetALegacyCallerSeeTheURL(t *testing.T) {
 		require.NotContains(t, textOf(res), signIn.URL)
 	})
 	t.Run("caller-bound sessions", func(t *testing.T) {
-		c := legacyAlice.connect(t, connectServer(t, mcpgo.CallerBoundSessions(ownerOf, time.Hour)...))
+		c := legacyAlice.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...))
 		_, err := callTool(t, c, connectTool, nil, mcp.MultiRoundTripParams{})
 		var required mcp.URLElicitationRequiredError
 		require.ErrorAs(t, err, &required)
@@ -194,7 +234,7 @@ func TestCallerBoundSessionsLetALegacyCallerSeeTheURL(t *testing.T) {
 }
 
 func TestCallerBoundSessionsRefuseAnotherCaller(t *testing.T) {
-	endpoint := connectServer(t, mcpgo.CallerBoundSessions(ownerOf, time.Hour)...)
+	endpoint := connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...)
 	tr, err := transport.NewStreamableHTTP(endpoint, transport.WithHTTPHeaders(map[string]string{"X-User": aliceID}))
 	require.NoError(t, err)
 	c := mcpclient.NewClient(tr, mcpclient.WithClientCapabilities(urlCap), mcpclient.WithDiscoverTimeout(-1))
@@ -227,5 +267,6 @@ func TestCallerBoundSessionsRefuseAnotherCaller(t *testing.T) {
 }
 
 func TestCallerBoundSessionsNeedAnOwner(t *testing.T) {
-	require.Panics(t, func() { mcpgo.CallerBoundSessions(nil, time.Hour) })
+	require.Panics(t, func() { mcpgo.CallerBoundLegacySessionOptions(nil, time.Hour) })
+	require.Panics(t, func() { mcpgo.CallerBoundLegacySessionOptions(ownerOf, 0) })
 }

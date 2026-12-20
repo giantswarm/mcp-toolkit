@@ -71,23 +71,23 @@ s := server.NewMCPServer("name", "version",
 
 The middleware can also wrap single tool handlers: `mcpgo.RelayMiddleware(elicitor, userOf)(handler)`. A tool elicits with `elicitor.Elicit(ctx, req, user, params, state)` and reads the answer with `elicitor.Result(ctx, req, user)`. `mcpgo.SupportsURL(ctx)` reports whether the caller declared URL mode elicitation.
 
-A tool that cannot go on until the caller completes an out-of-band interaction, such as authorizing a third party whose grant the server holds, returns an error. `mcpgo.URLElicitationRequiredMiddleware(elicitor, userOf, ask)` turns each error that `ask` maps to `urlelicitation.URLParams` into the elicitation of that URL, answered per revision as `Elicit` answers. On a 2026-07-28 retry, decline or cancel answers a tool error without running the tool, and accept runs it with the answer in `mcpgo.ResultFromContext(ctx)`:
+A tool that needs third-party authorization reports the missing grant before doing work with side effects. `mcpgo.URLElicitationRequiredMiddleware` elicits the URL for that error. The input key identifies the elicitation across retries, including when a tool also relays elicitations. Decline or cancel returns a tool error. Accept lets the tool read the response with `mcpgo.ElicitationResultFromContext(ctx)` and check its grant store.
 
 ```go
 s := server.NewMCPServer("name", "version",
-    server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, handler.UserInfoFromContext,
-        func(err error) (urlelicitation.URLParams, bool) {
+    server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, "github-connect", handler.UserInfoFromContext,
+        func(err error) (string, string, bool) {
             required, ok := errors.AsType[*thirdparty.AuthorizationRequiredError](err)
             if !ok {
-                return urlelicitation.URLParams{}, false
+                return "", "", false
             }
-            return urlelicitation.URLParams{Key: "github-connect", Message: "Authorize GitHub.", URL: required.ConnectURL}, true
+            return "Authorize GitHub.", required.ConnectURL, true
         })),
 )
-h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundSessions(owner, time.Hour)...)
+h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundLegacySessionOptions(runtime.SessionOwner, time.Hour)...)
 ```
 
-A 2025-11-25 caller declares URL mode at initialize, so a stateless server never knows it and leaves the URL out. `mcpgo.CallerBoundSessions(owner, idle)` keeps 2025-11-25 sessions with their capabilities, removes idle ones and binds each to `owner`, the validated caller of the request that created it: another caller using its session ID gets 404 (MCP 2025-11-25 Security Best Practices, Session Hijacking). 2026-07-28 requests stand alone. Sessions live on the replica that created them.
+A 2025-11-25 caller declares URL mode at initialization. `mcpgo.CallerBoundLegacySessionOptions(owner, idle)` keeps legacy sessions and their capabilities with a positive idle timeout. Authenticate requests before handing them to the Streamable HTTP handler so the owner function sees the validated user. Another user presenting a session ID receives HTTP 404. Route legacy sessions to the replica that created them. MCP 2026-07-28 requests carry their own capabilities and need no session affinity.
 
 Each call to another server goes through `RelayCall`, with the mcp-go client's `CallTool` or any function of the same shape:
 
