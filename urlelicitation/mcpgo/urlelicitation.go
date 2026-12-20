@@ -34,6 +34,19 @@
 //	}
 //	res, err := elicitor.Elicit(ctx, req, user, params, state)
 //
+// A tool that cannot go on until the caller completes an out-of-band
+// interaction, such as authorizing a third party the server holds a grant
+// of, returns an error that [URLElicitationRequiredMiddleware] turns into
+// the elicitation of its URL; the retry's accepted answer is in the tool's
+// context ([ResultFromContext]). A server that serves 2025-11-25 callers
+// keeps their sessions, bound to the caller, with [CallerBoundSessions], so
+// the URL mode they declared at initialize is known on their calls:
+//
+//	s := server.NewMCPServer("name", "version",
+//		server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, handler.UserInfoFromContext, ask)),
+//	)
+//	h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundSessions(owner, time.Hour)...)
+//
 // A server that calls other MCP servers on its caller's behalf relays their
 // URL elicitations with [RelayMiddleware] on the server and [RelayCall] for
 // each outgoing call:

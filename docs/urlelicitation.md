@@ -71,6 +71,24 @@ s := server.NewMCPServer("name", "version",
 
 The middleware can also wrap single tool handlers: `mcpgo.RelayMiddleware(elicitor, userOf)(handler)`. A tool elicits with `elicitor.Elicit(ctx, req, user, params, state)` and reads the answer with `elicitor.Result(ctx, req, user)`. `mcpgo.SupportsURL(ctx)` reports whether the caller declared URL mode elicitation.
 
+A tool that cannot go on until the caller completes an out-of-band interaction, such as authorizing a third party whose grant the server holds, returns an error. `mcpgo.URLElicitationRequiredMiddleware(elicitor, userOf, ask)` turns each error that `ask` maps to `urlelicitation.URLParams` into the elicitation of that URL, answered per revision as `Elicit` answers. On a 2026-07-28 retry, decline or cancel answers a tool error without running the tool, and accept runs it with the answer in `mcpgo.ResultFromContext(ctx)`:
+
+```go
+s := server.NewMCPServer("name", "version",
+    server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, handler.UserInfoFromContext,
+        func(err error) (urlelicitation.URLParams, bool) {
+            required, ok := errors.AsType[*thirdparty.AuthorizationRequiredError](err)
+            if !ok {
+                return urlelicitation.URLParams{}, false
+            }
+            return urlelicitation.URLParams{Key: "github-connect", Message: "Authorize GitHub.", URL: required.ConnectURL}, true
+        })),
+)
+h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundSessions(owner, time.Hour)...)
+```
+
+A 2025-11-25 caller declares URL mode at initialize, so a stateless server never knows it and leaves the URL out. `mcpgo.CallerBoundSessions(owner, idle)` keeps 2025-11-25 sessions with their capabilities, removes idle ones and binds each to `owner`, the validated caller of the request that created it: another caller using its session ID gets 404 (MCP 2025-11-25 Security Best Practices, Session Hijacking). 2026-07-28 requests stand alone. Sessions live on the replica that created them.
+
 Each call to another server goes through `RelayCall`, with the mcp-go client's `CallTool` or any function of the same shape:
 
 ```go
