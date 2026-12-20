@@ -37,6 +37,7 @@ const (
 	configMapName      = "settings"
 	undeclaredGroup    = "example.invalid"
 	undeclaredResource = "widgets"
+	kindClusterRole    = "ClusterRole"
 )
 
 // apiServer is a real kube-apiserver with RBAC authorization and
@@ -149,7 +150,7 @@ func provisionCallers(ctx context.Context, admin *rest.Config) (*envtestCluster,
 	}
 	if _, err := client.RbacV1().ClusterRoleBindings().Create(ctx, &rbacv1.ClusterRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: readerName},
-		RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: readerName},
+		RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: kindClusterRole, Name: readerName},
 		Subjects:   []rbacv1.Subject{reader},
 	}, metav1.CreateOptions{}); err != nil {
 		return nil, err

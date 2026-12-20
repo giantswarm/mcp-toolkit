@@ -41,19 +41,7 @@ func (c *Clients) authorize(ctx context.Context, attributes authorizer.Attribute
 		return authorizer.DecisionNoOpinion, "", errors.New("attributes name a user: a self-subject access review decides only for the client's own identity")
 	}
 	spec := authorizationv1.SelfSubjectAccessReviewSpec{}
-	if attributes.IsResourceRequest() {
-		spec.ResourceAttributes = &authorizationv1.ResourceAttributes{
-			Namespace:   attributes.GetNamespace(),
-			Verb:        attributes.GetVerb(),
-			Group:       attributes.GetAPIGroup(),
-			Version:     attributes.GetAPIVersion(),
-			Resource:    attributes.GetResource(),
-			Subresource: attributes.GetSubresource(),
-			Name:        attributes.GetName(),
-		}
-	} else {
-		spec.NonResourceAttributes = &authorizationv1.NonResourceAttributes{Path: attributes.GetPath(), Verb: attributes.GetVerb()}
-	}
+	spec.ResourceAttributes, spec.NonResourceAttributes = reviewAttributes(attributes)
 	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
 	defer cancel()
 	review, err := c.Clientset.AuthorizationV1().SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{Spec: spec}, metav1.CreateOptions{})
@@ -61,6 +49,23 @@ func (c *Clients) authorize(ctx context.Context, attributes authorizer.Attribute
 		return authorizer.DecisionNoOpinion, "", fmt.Errorf("self-subject access review: %w", err)
 	}
 	return ReviewDecision(review.Status)
+}
+
+// reviewAttributes are the attributes an access review asks about. Field and
+// label selectors are not sent.
+func reviewAttributes(attributes authorizer.Attributes) (*authorizationv1.ResourceAttributes, *authorizationv1.NonResourceAttributes) {
+	if attributes.IsResourceRequest() {
+		return &authorizationv1.ResourceAttributes{
+			Namespace:   attributes.GetNamespace(),
+			Verb:        attributes.GetVerb(),
+			Group:       attributes.GetAPIGroup(),
+			Version:     attributes.GetAPIVersion(),
+			Resource:    attributes.GetResource(),
+			Subresource: attributes.GetSubresource(),
+			Name:        attributes.GetName(),
+		}, nil
+	}
+	return nil, &authorizationv1.NonResourceAttributes{Path: attributes.GetPath(), Verb: attributes.GetVerb()}
 }
 
 // ReviewDecision is the decision a SubjectAccessReview status states, mapped as

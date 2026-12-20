@@ -91,3 +91,34 @@ Run checks independently with `GOWORK=off go test -race ./...`. The tests in
 binaries and runs them against a real kube-apiserver with RBAC. CI runs that
 target in `.github/workflows/k8s-envtest.yaml`. Source releases use
 `k8s/vX.Y.Z` tags through devctl's generated nested-module workflow.
+
+## Acting as a person
+
+An application that keeps a person's identity, not their token, acts as the
+person through
+[constrained impersonation](https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/)
+(`ConstrainedImpersonation`, beta and on by default from Kubernetes 1.36).
+The API server applies the person's RBAC and admission, and its audit log
+records the person as `impersonatedUser`.
+
+- `UserFromClaims` returns the `user.Info` a Kubernetes API server's JWT
+  authenticator gives a token with these verified claims, under
+  `apiserverv1.ClaimMappings`: the claim and prefix of the username and of
+  the groups, as in a structured authentication issuer's `claimMappings`
+  (`apiserver.config.k8s.io/v1`), with `system:authenticated` added.
+  `ValidateClaimMappings` refuses expressions, `uid` and `extra`, which it does
+  not apply, so a mapping cannot silently differ from the API server's. A
+  username claim of `email` needs `email_verified` true. Claims that map to a
+  user or group starting with `system:` return `ErrReservedIdentity`:
+  impersonation RBAC cannot exclude `system:masters` by name.
+- `ImpersonatedConfig` copies a REST config that keeps the application's own
+  credentials and impersonates the user. It does not send
+  `system:authenticated`, which the API server adds itself.
+- `SubjectAuthorizer` decides for the user through a SubjectAccessReview the
+  application creates (`create` on `subjectaccessreviews`), for a check before
+  the write.
+
+The application needs `impersonate:user-info` on `users` and `groups`
+(`authentication.k8s.io`), and `impersonate-on:user-info:<verb>` on what it may
+do as a person, bound in the namespaces it may do it in. Without that rule an
+impersonated request is refused, whatever the person may do.
