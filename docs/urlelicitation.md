@@ -71,6 +71,24 @@ s := server.NewMCPServer("name", "version",
 
 The middleware can also wrap single tool handlers: `mcpgo.RelayMiddleware(elicitor, userOf)(handler)`. A tool elicits with `elicitor.Elicit(ctx, req, user, params, state)` and reads the answer with `elicitor.Result(ctx, req, user)`. `mcpgo.SupportsURL(ctx)` reports whether the caller declared URL mode elicitation.
 
+A tool that needs third-party authorization reports the missing grant before doing work with side effects. `mcpgo.URLElicitationRequiredMiddleware` elicits the URL for that error. The input key identifies the elicitation across retries, including when a tool also relays elicitations. Decline or cancel returns a tool error. Accept lets the tool read the response with `mcpgo.ElicitationResultFromContext(ctx)` and check its grant store.
+
+```go
+s := server.NewMCPServer("name", "version",
+    server.WithToolHandlerMiddleware(mcpgo.URLElicitationRequiredMiddleware(elicitor, "github-connect", handler.UserInfoFromContext,
+        func(err error) (string, string, bool) {
+            required, ok := errors.AsType[*thirdparty.AuthorizationRequiredError](err)
+            if !ok {
+                return "", "", false
+            }
+            return "Authorize GitHub.", required.ConnectURL, true
+        })),
+)
+h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundLegacySessionOptions(runtime.SessionOwner, time.Hour)...)
+```
+
+A 2025-11-25 caller declares URL mode at initialization. `mcpgo.CallerBoundLegacySessionOptions(owner, idle)` keeps legacy sessions and their capabilities with a positive idle timeout. Authenticate requests before handing them to the Streamable HTTP handler so the owner function sees the validated user. Another user presenting a session ID receives HTTP 404. Route legacy sessions to the replica that created them. MCP 2026-07-28 requests carry their own capabilities and need no session affinity.
+
 Each call to another server goes through `RelayCall`, with the mcp-go client's `CallTool` or any function of the same shape:
 
 ```go
