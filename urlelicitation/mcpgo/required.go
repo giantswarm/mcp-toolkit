@@ -89,9 +89,9 @@ const elicitFailed = "The server could not ask you to open its page; try again l
 // notAccepted is the tool error a retry that declines or cancels answers.
 func notAccepted(action mcp.ElicitationResponseAction) string {
 	if action == mcp.ElicitationResponseActionDecline {
-		return "You declined to open the link; call the tool again to be asked once more."
+		return "You declined to open the link, so nothing was done. Do not retry unless the person asks to."
 	}
-	return "You canceled opening the link; call the tool again to be asked once more."
+	return "You cancelled opening the link, so nothing was done. Do not retry unless the person asks to."
 }
 
 type resultKey struct{}

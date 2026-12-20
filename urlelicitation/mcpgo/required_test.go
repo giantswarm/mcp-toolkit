@@ -92,7 +92,7 @@ func TestURLElicitationRequiredNotAcceptedRunsNothing(t *testing.T) {
 			res, err := handle(ctx, retry(req, first, signIn.Key, action))
 			require.NoError(t, err)
 			require.True(t, res.IsError)
-			require.Contains(t, textOf(res), "call the tool again")
+			require.Contains(t, textOf(res), "Do not retry unless the person asks to")
 			require.False(t, ran)
 		})
 	}
