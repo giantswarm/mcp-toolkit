@@ -2,6 +2,8 @@ package mcpgo
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -29,7 +31,10 @@ import (
 //   - When the tool returns an error that urlForError accepts, the caller gets
 //     [Elicitor.Elicit]'s answer in its place: an InputRequiredResult from
 //     2026-07-28, URLElicitationRequiredError (-32042) at 2025-11-25 with
-//     URL mode declared, else a tool error without the URL.
+//     URL mode declared, else a tool error without the URL. When Elicit
+//     fails otherwise (a URL it refuses, a state it cannot seal), the caller
+//     gets a tool error without the URL and the elicitor's logger the error,
+//     whose text can carry the URL.
 //
 // Without a caller, or with a nil elicitor, the tool's answer passes through.
 // A configured elicitor requires a caller, a URL mapper and a non-reserved key.
@@ -64,17 +69,29 @@ func URLElicitationRequiredMiddleware[U any](elicitor *Elicitor[U], inputKey str
 			if !ok {
 				return res, err
 			}
-			return elicitor.Elicit(ctx, req, who, urlelicitation.URLParams{Key: inputKey, Message: message, URL: url}, nil)
+			answered, err := elicitor.Elicit(ctx, req, who, urlelicitation.URLParams{Key: inputKey, Message: message, URL: url}, nil)
+			if err == nil {
+				return answered, nil
+			}
+			if _, required := errors.AsType[mcp.URLElicitationRequiredError](err); required {
+				return nil, err
+			}
+			elicitor.core.Logger().ErrorContext(ctx, "URL elicitation failed", slog.String("input_key", inputKey), slog.Any("error", err))
+			return mcp.NewToolResultError(elicitFailed), nil
 		}
 	}
 }
 
+// elicitFailed is the tool error a caller gets when Elicit fails other than
+// with URLElicitationRequiredError.
+const elicitFailed = "The server could not ask you to open its page; try again later."
+
 // notAccepted is the tool error a retry that declines or cancels answers.
 func notAccepted(action mcp.ElicitationResponseAction) string {
 	if action == mcp.ElicitationResponseActionDecline {
-		return "You declined to open the link; call the tool again to be asked once more."
+		return "You declined to open the link, so nothing was done. Do not retry unless the person asks to."
 	}
-	return "You canceled opening the link; call the tool again to be asked once more."
+	return "You cancelled opening the link, so nothing was done. Do not retry unless the person asks to."
 }
 
 type resultKey struct{}

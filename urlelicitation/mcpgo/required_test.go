@@ -1,8 +1,10 @@
 package mcpgo_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -90,7 +92,7 @@ func TestURLElicitationRequiredNotAcceptedRunsNothing(t *testing.T) {
 			res, err := handle(ctx, retry(req, first, signIn.Key, action))
 			require.NoError(t, err)
 			require.True(t, res.IsError)
-			require.Contains(t, textOf(res), "call the tool again")
+			require.Contains(t, textOf(res), "Do not retry unless the person asks to")
 			require.False(t, ran)
 		})
 	}
@@ -103,6 +105,19 @@ func TestURLElicitationRequiredWithoutURLModeLeavesTheURLOut(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, res.IsError)
 	require.NotContains(t, textOf(res), signIn.URL)
+}
+
+func TestURLElicitationRequiredKeepsTheURLOutOfAFailedElicitation(t *testing.T) {
+	logs := &bytes.Buffer{}
+	sealError := errors.New("cannot seal state for " + signIn.URL)
+	e := elicitor(t, &fakeSealer{sealError: sealError}, mcpgo.WithLogger(slog.New(slog.NewTextHandler(logs, nil))))
+	handle := requiredMiddleware(t, e)((&connectHandler{}).handle)
+
+	res, err := handle(withUser(modern(t, urlCap), alice), call(connectTool, argsA))
+	require.NoError(t, err)
+	require.True(t, res.IsError)
+	require.NotContains(t, textOf(res), signIn.URL)
+	require.Contains(t, logs.String(), signIn.URL)
 }
 
 func TestURLElicitationRequiredPassesOtherAnswersThrough(t *testing.T) {
