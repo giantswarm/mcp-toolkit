@@ -210,7 +210,7 @@ func connectServer(t *testing.T, opts ...server.StreamableHTTPOption) string {
 }
 
 func TestURLElicitationRequiredModernHTTPRoundTrip(t *testing.T) {
-	client := alicePerson.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...))
+	client := alicePerson.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(principalOf, time.Hour)...))
 	first, err := callTool(t, client, connectTool, nil, mcp.MultiRoundTripParams{})
 	require.NoError(t, err)
 	require.Equal(t, signIn.URL, first.InputRequests[signIn.Key].Elicitation.URL)
@@ -220,12 +220,12 @@ func TestURLElicitationRequiredModernHTTPRoundTrip(t *testing.T) {
 	require.Equal(t, "read", textOf(result))
 }
 
-func ownerOf(r *http.Request) string {
-	u, ok := userFrom(r.Context())
+func principalOf(ctx context.Context) (string, bool) {
+	u, ok := userFrom(ctx)
 	if !ok {
-		return ""
+		return "", false
 	}
-	return u.Issuer + " " + u.Subject
+	return u.Issuer + " " + u.Subject, true
 }
 
 var legacyAlice = caller{user: aliceID, url: true, protocol: mcp.LATEST_LEGACY_PROTOCOL_VERSION}
@@ -239,7 +239,7 @@ func TestCallerBoundSessionsLetALegacyCallerSeeTheURL(t *testing.T) {
 		require.NotContains(t, textOf(res), signIn.URL)
 	})
 	t.Run("caller-bound sessions", func(t *testing.T) {
-		c := legacyAlice.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...))
+		c := legacyAlice.connect(t, connectServer(t, mcpgo.CallerBoundLegacySessionOptions(principalOf, time.Hour)...))
 		_, err := callTool(t, c, connectTool, nil, mcp.MultiRoundTripParams{})
 		var required mcp.URLElicitationRequiredError
 		require.ErrorAs(t, err, &required)
@@ -249,7 +249,7 @@ func TestCallerBoundSessionsLetALegacyCallerSeeTheURL(t *testing.T) {
 }
 
 func TestCallerBoundSessionsRefuseAnotherCaller(t *testing.T) {
-	endpoint := connectServer(t, mcpgo.CallerBoundLegacySessionOptions(ownerOf, time.Hour)...)
+	endpoint := connectServer(t, mcpgo.CallerBoundLegacySessionOptions(principalOf, time.Hour)...)
 	tr, err := transport.NewStreamableHTTP(endpoint, transport.WithHTTPHeaders(map[string]string{"X-User": aliceID}))
 	require.NoError(t, err)
 	c := mcpclient.NewClient(tr, mcpclient.WithClientCapabilities(urlCap), mcpclient.WithDiscoverTimeout(-1))
@@ -279,9 +279,10 @@ func TestCallerBoundSessionsRefuseAnotherCaller(t *testing.T) {
 	}
 	require.Equal(t, http.StatusOK, post(aliceID))
 	require.Equal(t, http.StatusNotFound, post("bob"))
+	require.Equal(t, http.StatusNotFound, post(""), "an anonymous caller cannot use a person's session")
 }
 
 func TestCallerBoundSessionsNeedAnOwner(t *testing.T) {
 	require.Panics(t, func() { mcpgo.CallerBoundLegacySessionOptions(nil, time.Hour) })
-	require.Panics(t, func() { mcpgo.CallerBoundLegacySessionOptions(ownerOf, 0) })
+	require.Panics(t, func() { mcpgo.CallerBoundLegacySessionOptions(principalOf, 0) })
 }

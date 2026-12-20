@@ -109,24 +109,29 @@ func ElicitationResultFromContext(ctx context.Context) (*Result, bool) {
 // with URL mode elicitation and also serves 2025-11-25 callers: a 2025-11-25
 // caller declares URL mode at initialize, so its session is kept with the
 // capabilities it declared, idle sessions are removed after idle, and each
-// session is bound to owner, the validated caller of the request that
-// created it. A request of another owner on that session is answered 404, as
-// for an unknown session (MCP 2025-11-25 Security Best Practices, Session
-// Hijacking: bind session IDs to user-specific information).
+// session is bound to the principal of the request that created it. A request
+// of another principal on that session is answered 404, as for an unknown
+// session (MCP 2025-11-25 Security Best Practices, Session Hijacking: bind
+// session IDs to user-specific information).
 //
-// owner returns a value the caller cannot choose, such as the issuer,
-// subject and actor of its validated token; a nil owner panics, since it
-// would leave the sessions unbound. Authentication runs before the transport.
-// idle must be positive. A 2026-07-28 request has no
-// session and stands alone. Sessions live on the replica that created them,
-// so more than one replica needs requests routed to the session's replica.
-func CallerBoundLegacySessionOptions(owner func(*http.Request) string, idle time.Duration) []server.StreamableHTTPOption {
-	if owner == nil || idle <= 0 {
-		panic("urlelicitation: CallerBoundLegacySessionOptions needs an owner function and a positive idle timeout")
+// principal reads the validated caller from the request context, such as
+// mcp-oauth's handler.Principal; a nil principal panics, since it would leave
+// the sessions unbound. Authenticate before the transport, so every request
+// reaching it has a principal: a request without one is an anonymous caller,
+// and anonymous callers share one owner (mcp-go's empty owner). idle must be
+// positive. A 2026-07-28 request has no session and stands alone. Sessions live
+// on the replica that created them, so more than one replica needs requests
+// routed to the session's replica.
+func CallerBoundLegacySessionOptions(principal func(context.Context) (string, bool), idle time.Duration) []server.StreamableHTTPOption {
+	if principal == nil || idle <= 0 {
+		panic("urlelicitation: CallerBoundLegacySessionOptions needs a principal function and a positive idle timeout")
 	}
 	return []server.StreamableHTTPOption{
 		server.WithStateful(true),
-		server.WithSessionOwner(owner),
+		server.WithSessionOwner(func(r *http.Request) string {
+			owner, _ := principal(r.Context())
+			return owner
+		}),
 		server.WithSessionIdleTTL(idle),
 	}
 }
