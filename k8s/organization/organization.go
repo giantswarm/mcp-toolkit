@@ -25,7 +25,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apiserver/pkg/authorization/authorizer"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -71,20 +70,22 @@ type Resolver struct {
 	ReservedNamespaces []string
 }
 
-// Resolve is the namespace of the Organization named organization, its
-// public namespace when public is true: the namespace the Organization's
-// status reports (ReportedNamespace) and that carries its labels
-// (IsNamespaceOf). caller decides for the person calling.
-func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalAuthorizer, organization string, public bool) (*corev1.Namespace, error) {
+// Resolve is the namespace of owner's Organization, its public namespace when
+// owner.Public: the namespace the Organization's status reports
+// (ReportedNamespace) and that carries its labels (IsNamespaceOf). The
+// platform has no Organization: an owner without one is ErrInvalid, as is
+// one Validate refuses. caller decides for the person calling.
+func (r *Resolver) Resolve(ctx context.Context, caller authorizer.UnconditionalAuthorizer, owner Owner) (*corev1.Namespace, error) {
 	if caller == nil {
 		return nil, errors.New("organization: the caller's authorizer is required")
 	}
-	if organization == "" {
+	if owner.IsPlatform() {
 		return nil, errorf(ErrInvalid, "organization (the name of its Organization) is required")
 	}
-	if msgs := validation.IsDNS1123Subdomain(organization); len(msgs) > 0 {
-		return nil, errorf(ErrInvalid, "organization %q is not the name of an Organization", organization)
+	if err := owner.Validate(); err != nil {
+		return nil, err
 	}
+	organization, public := owner.Organization, owner.Public
 	org, err := r.organization(ctx, organization)
 	if err != nil {
 		return nil, err

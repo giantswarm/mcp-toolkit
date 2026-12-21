@@ -65,3 +65,33 @@ func TestCheckETagRefusesStaleETagAsConflict(t *testing.T) {
 		require.Contains(t, err.Error(), "read it again")
 	}
 }
+
+func TestETagWithoutValuesIsUnchanged(t *testing.T) {
+	require.Equal(t, "W/nOKZ40-8vADwUn_CSdq3nVR4", ETag(etagObject("uid-27", 3, "100", "Active"), []string{}...))
+}
+
+func TestETagChangesWithValues(t *testing.T) {
+	obj := etagObject("uid-1", 3, "100", "Active")
+	plain := ETag(obj)
+	named := ETag(obj, "Docs")
+	require.NotEqual(t, plain, named)
+	require.NotEqual(t, named, ETag(obj, "Product docs"))
+	require.Equal(t, named, ETag(etagObject("uid-1", 3, "250", "Terminating"), "Docs"))
+}
+
+func TestETagSeparatesValues(t *testing.T) {
+	obj := etagObject("uid-1", 3, "100", "Active")
+	require.NotEqual(t, ETag(obj, "a", "b"), ETag(obj, "ab"))
+	require.NotEqual(t, ETag(obj, "a", "b"), ETag(obj, "b", "a"))
+	require.NotEqual(t, ETag(obj, "", "a"), ETag(obj, "a", ""))
+	require.NotEqual(t, ETag(obj), ETag(obj, ""))
+}
+
+func TestCheckETagValue(t *testing.T) {
+	current := ETag(etagObject("uid-1", 3, "100", "Active"), "Docs")
+	require.NoError(t, CheckETagValue(connectors, connectorName, current, ""))
+	require.NoError(t, CheckETagValue(connectors, connectorName, current, current))
+	err := CheckETagValue(connectors, connectorName, current, ETag(etagObject("uid-1", 3, "100", "Active"), "Old docs"))
+	require.True(t, apierrors.IsConflict(err), "got %v", err)
+	require.Contains(t, err.Error(), connectorName)
+}

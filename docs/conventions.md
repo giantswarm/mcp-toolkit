@@ -93,7 +93,11 @@ An object that a get or list tool returns carries `etag`, an opaque string. A to
 
 Tools do not use `generation`, `resourceVersion`, `expectedGeneration` or `ifMatch` for this. A recreated object starts again at generation 1, and `resourceVersion` moves on every status update, so controllers would cause false conflicts. Servers that use these names today move to `etag` with the steps of [Renaming an existing tool or argument](#renaming-an-existing-tool-or-argument); `CheckServerConventions` does not report them yet, during that overlap.
 
-For Kubernetes objects, `k8s.ETag` and `k8s.CheckETag` in `github.com/giantswarm/mcp-toolkit/k8s` build and check the etag; see [its README](../k8s/README.md).
+For Kubernetes objects, `k8s.ETag` and `k8s.CheckETagValue` in `github.com/giantswarm/mcp-toolkit/k8s` build and check the etag; see [its README](../k8s/README.md). The generation tracks the spec only, so a tool that lets callers change metadata, such as the display name and tags, passes those values to `k8s.ETag`, from one function that both its reads and its check use.
+
+### Display name and tags
+
+The name people see for an object in place of its `name` is `displayName`, the standard field of [AIP-148](https://google.aip.dev/148); the words a UI filters and groups by are `tags`. Neither is `title` or `labels`: labels are Kubernetes' own, for selectors. On an update, an omitted `displayName` or `tags` keeps the stored value; `""` or `[]` removes it, and so does `null` in a JSON Merge Patch body. `k8s.SetDisplayName` and `k8s.SetTags` store them in the annotations the developer portal and muster share, and check the tags.
 
 ### Names an upstream provider owns
 
