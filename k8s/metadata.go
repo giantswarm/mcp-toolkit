@@ -1,11 +1,4 @@
-// Package display reads and writes the title and tags people see for a
-// Kubernetes object, as the developer portal, muster and the Agent Platform
-// managers share them: two annotations on the object.
-//
-// The title is the human-readable name a UI shows in place of
-// metadata.name, as MCP's title and A2A's name are; the tags are free-form
-// words a UI filters and groups by, as A2A's tags are.
-package display
+package k8s
 
 import (
 	"errors"
@@ -17,18 +10,16 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// TitleAnnotation holds an object's title, trimmed.
-const TitleAnnotation = "ui.giantswarm.io/display-name"
+// DisplayNameAnnotation holds the name people see for an object in place of
+// metadata.name, trimmed. The key is shared with the developer portal, muster
+// and the Agent Platform managers.
+const DisplayNameAnnotation = "ui.giantswarm.io/display-name"
 
-// TagsAnnotation holds an object's tags, comma-joined in order
-// (e.g. "triage,kubernetes").
+// TagsAnnotation holds the words UIs filter and group an object by,
+// comma-joined in order (e.g. "triage,kubernetes"). The key and the tag form
+// are shared with the developer portal, muster and the Agent Platform
+// managers.
 const TagsAnnotation = "ui.giantswarm.io/tags"
-
-// Annotations are the annotations this package writes. Pass them to
-// k8s.ETag and k8s.CheckETag so that a change of the title or the tags
-// changes an object's etag: metadata changes do not raise a custom
-// resource's generation.
-var Annotations = []string{TitleAnnotation, TagsAnnotation}
 
 // TagPattern is the form of one tag: lowercase letters and digits,
 // optionally joined by single hyphens.
@@ -47,23 +38,25 @@ const MaxTags = 50
 // the tags.
 var ErrInvalidTags = errors.New("invalid tags")
 
-// Title is obj's title: its TitleAnnotation, empty when it has none.
-func Title(obj metav1.Object) string {
-	return strings.TrimSpace(obj.GetAnnotations()[TitleAnnotation])
+// DisplayName is obj's display name: its DisplayNameAnnotation, trimmed,
+// empty when it has none.
+func DisplayName(obj metav1.Object) string {
+	return strings.TrimSpace(obj.GetAnnotations()[DisplayNameAnnotation])
 }
 
-// SetTitle applies a write's title to obj. nil keeps the annotation, a blank
-// title removes it, and any other title replaces it, trimmed.
-func SetTitle(obj metav1.Object, title *string) {
-	if title == nil {
+// SetDisplayName applies a write's display name to obj. nil keeps the
+// annotation, a blank name removes it, and any other name replaces it,
+// trimmed.
+func SetDisplayName(obj metav1.Object, name *string) {
+	if name == nil {
 		return
 	}
-	trimmed := strings.TrimSpace(*title)
+	trimmed := strings.TrimSpace(*name)
 	if trimmed == "" {
-		removeAnnotation(obj, TitleAnnotation)
+		removeAnnotation(obj, DisplayNameAnnotation)
 		return
 	}
-	setAnnotation(obj, TitleAnnotation, trimmed)
+	setAnnotation(obj, DisplayNameAnnotation, trimmed)
 }
 
 // Tags are obj's tags, read from its TagsAnnotation: each entry trimmed and

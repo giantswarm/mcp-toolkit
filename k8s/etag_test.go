@@ -66,54 +66,32 @@ func TestCheckETagRefusesStaleETagAsConflict(t *testing.T) {
 	}
 }
 
-func TestETagKeepsValueWithoutNamedAnnotations(t *testing.T) {
-	obj := etagObject("uid-27", 3, "100", "Active")
-	require.Equal(t, "W/nOKZ40-8vADwUn_CSdq3nVR4", ETag(obj, "ui.giantswarm.io/display-name"))
+func TestETagWithoutValuesIsUnchanged(t *testing.T) {
+	require.Equal(t, "W/nOKZ40-8vADwUn_CSdq3nVR4", ETag(etagObject("uid-27", 3, "100", "Active"), []string{}...))
 }
 
-func TestETagChangesWithNamedAnnotations(t *testing.T) {
+func TestETagChangesWithValues(t *testing.T) {
 	obj := etagObject("uid-1", 3, "100", "Active")
-	before := ETag(obj, "ui.giantswarm.io/display-name")
-	obj.Annotations = map[string]string{"ui.giantswarm.io/display-name": "GitHub"}
-	titled := ETag(obj, "ui.giantswarm.io/display-name")
-	require.NotEqual(t, before, titled)
-	obj.Annotations["ui.giantswarm.io/display-name"] = "GitHub Enterprise"
-	require.NotEqual(t, titled, ETag(obj, "ui.giantswarm.io/display-name"))
+	plain := ETag(obj)
+	named := ETag(obj, "Docs")
+	require.NotEqual(t, plain, named)
+	require.NotEqual(t, named, ETag(obj, "Product docs"))
+	require.Equal(t, named, ETag(etagObject("uid-1", 3, "250", "Terminating"), "Docs"))
 }
 
-func TestETagIgnoresAnnotationsNotNamed(t *testing.T) {
+func TestETagSeparatesValues(t *testing.T) {
 	obj := etagObject("uid-1", 3, "100", "Active")
-	before := ETag(obj, "ui.giantswarm.io/display-name")
-	obj.Annotations = map[string]string{"kubectl.kubernetes.io/last-applied-configuration": "{}"}
-	require.Equal(t, before, ETag(obj, "ui.giantswarm.io/display-name"))
-	require.Equal(t, ETag(obj), ETag(etagObject("uid-1", 3, "100", "Active")))
+	require.NotEqual(t, ETag(obj, "a", "b"), ETag(obj, "ab"))
+	require.NotEqual(t, ETag(obj, "a", "b"), ETag(obj, "b", "a"))
+	require.NotEqual(t, ETag(obj, "", "a"), ETag(obj, "a", ""))
+	require.NotEqual(t, ETag(obj), ETag(obj, ""))
 }
 
-func TestETagIgnoresOrderAndRepeatsOfNamedAnnotations(t *testing.T) {
-	obj := etagObject("uid-1", 3, "100", "Active")
-	obj.Annotations = map[string]string{annotationX: "1", annotationY: "2"}
-	require.Equal(t, ETag(obj, annotationX, annotationY), ETag(obj, annotationY, annotationX, annotationX))
-}
-
-func TestETagSeparatesAnnotationValues(t *testing.T) {
-	first := etagObject("uid-1", 3, "100", "Active")
-	first.Annotations = map[string]string{annotationX: "1\x00b.example.com/y\x001:2"}
-	second := etagObject("uid-1", 3, "100", "Active")
-	second.Annotations = map[string]string{annotationX: "1", annotationY: "2"}
-	require.NotEqual(t, ETag(first, annotationX, annotationY), ETag(second, annotationX, annotationY))
-}
-
-func TestCheckETagRefusesETagOfChangedAnnotation(t *testing.T) {
-	read := etagObject("uid-1", 3, "100", "Active")
-	read.Annotations = map[string]string{"ui.giantswarm.io/tags": "triage"}
-	current := etagObject("uid-1", 3, "120", "Active")
-	current.Annotations = map[string]string{"ui.giantswarm.io/tags": "triage,kubernetes"}
-	err := CheckETag(connectors, connectorName, current, ETag(read, "ui.giantswarm.io/tags"), "ui.giantswarm.io/tags")
+func TestCheckETagValue(t *testing.T) {
+	current := ETag(etagObject("uid-1", 3, "100", "Active"), "Docs")
+	require.NoError(t, CheckETagValue(connectors, connectorName, current, ""))
+	require.NoError(t, CheckETagValue(connectors, connectorName, current, current))
+	err := CheckETagValue(connectors, connectorName, current, ETag(etagObject("uid-1", 3, "100", "Active"), "Old docs"))
 	require.True(t, apierrors.IsConflict(err), "got %v", err)
-	require.NoError(t, CheckETag(connectors, connectorName, current, ETag(current, "ui.giantswarm.io/tags"), "ui.giantswarm.io/tags"))
+	require.Contains(t, err.Error(), connectorName)
 }
-
-const (
-	annotationX = "a.example.com/x"
-	annotationY = "b.example.com/y"
-)

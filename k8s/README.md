@@ -63,14 +63,15 @@ Functions accept `authorizer.UnconditionalAuthorizer`, so any upstream
 authorizer works. `k8s/organization` resolves an Agent Platform
 organization's namespace for a caller; see
 [Agent Platform organizations](../docs/kubernetes.md#agent-platform-organizations).
-`k8s/display` reads and writes the title and tags people see for an object,
-the `ui.giantswarm.io/display-name` and `ui.giantswarm.io/tags` annotations
-the developer portal and muster share. `SetTitle` and `SetTags` take a
-pointer: nil keeps the annotation, a blank title or an empty list removes it.
-`SetTags` and `ValidateTags` refuse a tag that does not match `TagPattern`, is
-longer than `MaxTagLength` or repeats, and more than `MaxTags` tags unless
-none is new to the object: a list set past the limit in git can be sent back
-or shortened. `Tags` reads leniently and drops malformed entries.
+`DisplayName` and `Tags` read the name people see for an object and the words
+UIs filter and group it by, from the `ui.giantswarm.io/display-name` and
+`ui.giantswarm.io/tags` annotations the developer portal and muster share.
+`SetDisplayName` and `SetTags` take a pointer: nil keeps the annotation, a
+blank name or an empty list removes it. `SetTags` and `ValidateTags` refuse a
+tag that does not match `TagPattern`, is longer than `MaxTagLength` or
+repeats, and more than `MaxTags` tags unless none is new to the object: a list
+set past the limit in git can be sent back or shortened. `Tags` reads
+leniently and drops malformed entries.
 `ReviewAccess` is deprecated and removed in the next minor
 release.
 
@@ -80,15 +81,16 @@ release.
 
 - `ETag` returns the etag a get or list tool returns with an object: `W/`
   followed by an opaque value built from the object's uid and generation and
-  the values of the annotations it is given. It changes when the spec or one
-  of those annotations changes or the object is deleted and created again,
-  not when only the status, `resourceVersion` or other metadata changes, so
-  controllers cause no false conflicts. Give it the annotations the manager
-  lets callers write, such as `display.Annotations`: metadata changes do not
-  raise a custom resource's generation. An object without them keeps the
-  etag it had.
-- `CheckETag` checks the `etag` argument of an update tool against the object
-  the manager just read, with the same annotations. An empty etag passes, as does the current one. Any
+  from the values the manager gives it. It changes when the spec or one of
+  those values changes or the object is deleted and created again, not when
+  only the status or `resourceVersion` changes, so controllers cause no false
+  conflicts. A manager gives it every value it serves and lets callers change
+  that the generation does not track, such as `DisplayName` and `Tags`:
+  metadata changes do not raise a custom resource's generation. Without
+  values it is built from the uid and generation alone.
+- `CheckETagValue` checks the `etag` argument of an update tool against the
+  etag of the object the manager just read, built as its get answers it.
+  `CheckETag` does the same with `ETag(object)`. An empty etag passes, as does the current one. Any
   other value is a Conflict error (`apierrors.IsConflict` holds) for the
   group-resource and name the manager gives, telling the caller to read the
   object again.
