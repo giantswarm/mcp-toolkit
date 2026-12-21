@@ -130,6 +130,7 @@ func TestResolve(t *testing.T) {
 		{name: "no Organization", ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, wantError: ErrNotFound},
 		{name: "no organization", caller: manager, wantError: ErrInvalid},
 		{name: "not a name", caller: manager, org: "Acme Corp", wantError: ErrInvalid},
+		{name: "public without organization", caller: manager, public: true, wantError: ErrInvalid},
 		{name: "Agent Platform off", objects: []runtime.Object{organization(t, disabled)}, ns: []runtime.Object{nsPrivate}, caller: memberOf(private), org: acme, wantError: ErrConflict},
 		{name: "namespace not reported", objects: []runtime.Object{organization(t, reporting("", ""))}, caller: manager, org: acme, wantError: ErrConflict},
 		{name: "namespace missing", objects: []runtime.Object{organization(t)}, caller: memberOf(private), org: acme, wantError: ErrConflict},
@@ -141,7 +142,7 @@ func TestResolve(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ns, err := resolver(tt.objects, tt.ns...).Resolve(t.Context(), tt.caller, tt.org, tt.public)
+			ns, err := resolver(tt.objects, tt.ns...).Resolve(t.Context(), tt.caller, Owner{Organization: tt.org, Public: tt.public})
 			if tt.wantError != nil {
 				require.ErrorIs(t, err, tt.wantError)
 				require.NotContains(t, err.Error(), tt.wantError.Error(), "the text is only the detail")
@@ -154,7 +155,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolveReservedIsNotRetryable(t *testing.T) {
-	_, err := resolver([]runtime.Object{organization(t, reporting(reserved, ""))}).Resolve(t.Context(), manager, acme, false)
+	_, err := resolver([]runtime.Object{organization(t, reporting(reserved, ""))}).Resolve(t.Context(), manager, Owner{Organization: acme})
 	require.ErrorIs(t, err, ErrConflict)
 	require.ErrorContains(t, err, "reserved for the platform")
 	require.NotContains(t, err.Error(), "try again")
@@ -163,15 +164,15 @@ func TestResolveReservedIsNotRetryable(t *testing.T) {
 func TestResolveNotReportedWithEmptyReservedNamespace(t *testing.T) {
 	r := resolver([]runtime.Object{organization(t, reporting("", ""))})
 	r.ReservedNamespaces = append(r.ReservedNamespaces, "")
-	_, err := r.Resolve(t.Context(), manager, acme, true)
+	_, err := r.Resolve(t.Context(), manager, Owner{Organization: acme, Public: true})
 	require.ErrorIs(t, err, ErrConflict)
 	require.ErrorContains(t, err, "try again")
 }
 
 func TestResolveDecidesAuthorizationFirst(t *testing.T) {
-	_, err := resolver([]runtime.Object{organization(t, disabled)}).Resolve(t.Context(), stranger, acme, false)
+	_, err := resolver([]runtime.Object{organization(t, disabled)}).Resolve(t.Context(), stranger, Owner{Organization: acme})
 	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is off")
-	_, err = resolver([]runtime.Object{organization(t, reporting("", ""))}).Resolve(t.Context(), stranger, acme, false)
+	_, err = resolver([]runtime.Object{organization(t, reporting("", ""))}).Resolve(t.Context(), stranger, Owner{Organization: acme})
 	require.ErrorIs(t, err, ErrNotFound, "a stranger never learns the organization is not ready")
 }
 
@@ -179,7 +180,7 @@ func TestResolveFailedReview(t *testing.T) {
 	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionNoOpinion, "", errors.New("review timed out")
 	})
-	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
+	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, Owner{Organization: acme})
 	require.ErrorIs(t, err, ErrUnavailable)
 }
 
@@ -188,7 +189,7 @@ func TestResolveKeepsTheCause(t *testing.T) {
 	failing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionNoOpinion, "", refused
 	})
-	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, acme, false)
+	_, err := resolver([]runtime.Object{organization(t)}).Resolve(t.Context(), failing, Owner{Organization: acme})
 	require.ErrorIs(t, err, ErrUnavailable)
 	require.True(t, apierrors.IsUnauthorized(err), "the API server's refusal stays in the chain")
 }
@@ -197,13 +198,13 @@ func TestResolveAllowBesideError(t *testing.T) {
 	allowing := authorizer.AuthorizerFunc(func(context.Context, authorizer.Attributes) (authorizer.Decision, string, error) {
 		return authorizer.DecisionAllow, "", errors.New("evaluation error")
 	})
-	ns, err := resolver([]runtime.Object{organization(t)}, namespace(private, labelled(acmeUID, false))).Resolve(t.Context(), allowing, acme, false)
+	ns, err := resolver([]runtime.Object{organization(t)}, namespace(private, labelled(acmeUID, false))).Resolve(t.Context(), allowing, Owner{Organization: acme})
 	require.NoError(t, err)
 	require.Equal(t, private, ns.Name)
 }
 
 func TestResolveNilCaller(t *testing.T) {
-	_, err := resolver(nil).Resolve(t.Context(), nil, acme, false)
+	_, err := resolver(nil).Resolve(t.Context(), nil, Owner{Organization: acme})
 	require.Error(t, err)
 	for _, kind := range []error{ErrInvalid, ErrNotFound, ErrConflict, ErrUnavailable} {
 		require.NotErrorIs(t, err, kind)
