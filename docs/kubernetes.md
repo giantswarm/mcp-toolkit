@@ -135,9 +135,26 @@ application's credentials.
 ## Agent Platform organizations
 
 `github.com/giantswarm/mcp-toolkit/k8s/organization` finds the namespace of an Agent Platform
-organization for a manager's tool. A tool names the organization by its Organization
-(`security.giantswarm.io/v1alpha1`, organization-operator) and says whether the call goes to the
-organization's public namespace. It never takes a namespace name.
+organization for a manager's tool. A tool names the **owner** of what it acts on, never a
+namespace: an organization by its Organization (`security.giantswarm.io/v1alpha1`,
+organization-operator), that organization's public namespace, or the platform.
+
+`Owner` holds it: `Organization` (empty for the platform) and `Public`. Every manager takes it as
+the same two tool arguments, `organization` and `public` (`ArgOrganization`, `ArgPublic`), with the
+descriptions `OrganizationDescription` and `PublicDescription`, to which a tool may add what the
+owner means for its own objects. `OwnerFromArguments` reads them from a call's arguments as either
+MCP SDK hands them over; `Validate` refuses `public` without `organization` and a name that is no
+Organization's, as `ErrInvalid`. With the official Go SDK, a tool's input struct can embed `Owner`:
+its `json` and `jsonschema` tags are the argument names and descriptions.
+
+```go
+mcp.NewTool("list_connectors",
+	mcp.WithString(organization.ArgOrganization, mcp.Description(organization.OrganizationDescription)),
+	mcp.WithBoolean(organization.ArgPublic, mcp.Description(organization.PublicDescription)),
+)
+
+owner, err := organization.OwnerFromArguments(req.GetArguments())
+```
 
 ```go
 resolver := &organization.Resolver{
@@ -146,10 +163,11 @@ resolver := &organization.Resolver{
 	MemberResource:     schema.GroupResource{Group: "kagent.dev", Resource: "modelconfigs"},
 	ReservedNamespaces: []string{platformNamespace},
 }
-ns, err := resolver.Resolve(ctx, clients.Authorizer(), "acme", false)
+ns, err := resolver.Resolve(ctx, clients.Authorizer(), organization.Owner{Organization: "acme"})
 ```
 
-`Resolve` reads the Organization and the namespace with the manager's own clients:
+The platform has no Organization: `Resolve` answers `ErrInvalid` for it, and a manager finds the
+platform's own namespace itself. `Resolve` reads the Organization and the namespace with the manager's own clients:
 
 1. The namespace is the one the Organization's status reports: the `agentPlatform` entry of
    `status.namespaces`, or `status.capabilities.agentPlatform.publicNamespace` for the public
