@@ -65,3 +65,55 @@ func TestCheckETagRefusesStaleETagAsConflict(t *testing.T) {
 		require.Contains(t, err.Error(), "read it again")
 	}
 }
+
+func TestETagKeepsValueWithoutNamedAnnotations(t *testing.T) {
+	obj := etagObject("uid-27", 3, "100", "Active")
+	require.Equal(t, "W/nOKZ40-8vADwUn_CSdq3nVR4", ETag(obj, "ui.giantswarm.io/display-name"))
+}
+
+func TestETagChangesWithNamedAnnotations(t *testing.T) {
+	obj := etagObject("uid-1", 3, "100", "Active")
+	before := ETag(obj, "ui.giantswarm.io/display-name")
+	obj.Annotations = map[string]string{"ui.giantswarm.io/display-name": "GitHub"}
+	titled := ETag(obj, "ui.giantswarm.io/display-name")
+	require.NotEqual(t, before, titled)
+	obj.Annotations["ui.giantswarm.io/display-name"] = "GitHub Enterprise"
+	require.NotEqual(t, titled, ETag(obj, "ui.giantswarm.io/display-name"))
+}
+
+func TestETagIgnoresAnnotationsNotNamed(t *testing.T) {
+	obj := etagObject("uid-1", 3, "100", "Active")
+	before := ETag(obj, "ui.giantswarm.io/display-name")
+	obj.Annotations = map[string]string{"kubectl.kubernetes.io/last-applied-configuration": "{}"}
+	require.Equal(t, before, ETag(obj, "ui.giantswarm.io/display-name"))
+	require.Equal(t, ETag(obj), ETag(etagObject("uid-1", 3, "100", "Active")))
+}
+
+func TestETagIgnoresOrderAndRepeatsOfNamedAnnotations(t *testing.T) {
+	obj := etagObject("uid-1", 3, "100", "Active")
+	obj.Annotations = map[string]string{annotationX: "1", annotationY: "2"}
+	require.Equal(t, ETag(obj, annotationX, annotationY), ETag(obj, annotationY, annotationX, annotationX))
+}
+
+func TestETagSeparatesAnnotationValues(t *testing.T) {
+	first := etagObject("uid-1", 3, "100", "Active")
+	first.Annotations = map[string]string{annotationX: "1\x00b.example.com/y\x001:2"}
+	second := etagObject("uid-1", 3, "100", "Active")
+	second.Annotations = map[string]string{annotationX: "1", annotationY: "2"}
+	require.NotEqual(t, ETag(first, annotationX, annotationY), ETag(second, annotationX, annotationY))
+}
+
+func TestCheckETagRefusesETagOfChangedAnnotation(t *testing.T) {
+	read := etagObject("uid-1", 3, "100", "Active")
+	read.Annotations = map[string]string{"ui.giantswarm.io/tags": "triage"}
+	current := etagObject("uid-1", 3, "120", "Active")
+	current.Annotations = map[string]string{"ui.giantswarm.io/tags": "triage,kubernetes"}
+	err := CheckETag(connectors, connectorName, current, ETag(read, "ui.giantswarm.io/tags"), "ui.giantswarm.io/tags")
+	require.True(t, apierrors.IsConflict(err), "got %v", err)
+	require.NoError(t, CheckETag(connectors, connectorName, current, ETag(current, "ui.giantswarm.io/tags"), "ui.giantswarm.io/tags"))
+}
+
+const (
+	annotationX = "a.example.com/x"
+	annotationY = "b.example.com/y"
+)

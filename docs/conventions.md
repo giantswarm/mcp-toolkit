@@ -93,7 +93,11 @@ An object that a get or list tool returns carries `etag`, an opaque string. A to
 
 Tools do not use `generation`, `resourceVersion`, `expectedGeneration` or `ifMatch` for this. A recreated object starts again at generation 1, and `resourceVersion` moves on every status update, so controllers would cause false conflicts. Servers that use these names today move to `etag` with the steps of [Renaming an existing tool or argument](#renaming-an-existing-tool-or-argument); `CheckServerConventions` does not report them yet, during that overlap.
 
-For Kubernetes objects, `k8s.ETag` and `k8s.CheckETag` in `github.com/giantswarm/mcp-toolkit/k8s` build and check the etag; see [its README](../k8s/README.md).
+For Kubernetes objects, `k8s.ETag` and `k8s.CheckETag` in `github.com/giantswarm/mcp-toolkit/k8s` build and check the etag; see [its README](../k8s/README.md). A tool that writes annotations passes them to both, `display.Annotations` among them, since a metadata change does not raise a custom resource's generation.
+
+### Title and tags
+
+The human-readable name of an object is `title`, as MCP names it on tools, resources, prompts and `serverInfo`; the words a UI filters and groups by are `tags`, as A2A names them on an agent's skills. Neither is `displayName` or `labels`: labels are Kubernetes' own, for selectors. On an update, an omitted `title` or `tags` keeps the stored value, `""` or `[]` removes it. `k8s/display` stores both in the annotations the developer portal and muster share and checks the tags.
 
 ### Names an upstream provider owns
 
