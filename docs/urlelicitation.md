@@ -84,10 +84,10 @@ s := server.NewMCPServer("name", "version",
             return "Authorize GitHub.", required.ConnectURL, true
         })),
 )
-h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundLegacySessionOptions(runtime.SessionOwner, time.Hour)...)
+h := server.NewStreamableHTTPServer(s, mcpgo.CallerBoundLegacySessionOptions(handler.AuthorizationContextID, time.Hour)...)
 ```
 
-A 2025-11-25 caller declares URL mode at initialization. `mcpgo.CallerBoundLegacySessionOptions(owner, idle)` keeps legacy sessions and their capabilities with a positive idle timeout. Authenticate requests before handing them to the Streamable HTTP handler so the owner function sees the validated user. Another user presenting a session ID receives HTTP 404. Route legacy sessions to the replica that created them. MCP 2026-07-28 requests carry their own capabilities and need no session affinity.
+A 2025-11-25 caller declares URL mode at initialization. `mcpgo.CallerBoundLegacySessionOptions(authorizationContextID, idle)` keeps legacy sessions and their capabilities with a positive idle timeout, each bound to the authorization context that created it. `authorizationContextID` reads the validated caller's authorization context from the request context; with mcp-oauth that is `handler.AuthorizationContextID`. Authenticate requests before handing them to the Streamable HTTP handler, so every request has one. Another user presenting a session ID receives HTTP 404. Route legacy sessions to the replica that created them. MCP 2026-07-28 requests carry their own capabilities and need no session affinity.
 
 Each call to another server goes through `RelayCall`, with the mcp-go client's `CallTool` or any function of the same shape:
 
