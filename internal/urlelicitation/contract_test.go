@@ -281,6 +281,18 @@ func TestContract(t *testing.T) {
 				require.True(t, res.needsInput)
 			})
 
+			t.Run("decline and cancel reach the tool after the state expired", func(t *testing.T) {
+				sealer := &fakeSealer{}
+				endpoint, _ := serve(t, setup{sealer: sealer})
+				first := s.call(t, endpoint, alice, ownTool, nil, nil)
+				sealer.lapse()
+				for _, action := range []string{decline, cancel} {
+					res := s.call(t, endpoint, alice, ownTool, nil, first.answer(action))
+					require.NoError(t, res.err)
+					require.Equal(t, ownToolText(action, nil), res.text)
+				}
+			})
+
 			t.Run("disabled elicitor or no caller", func(t *testing.T) {
 				for name, tc := range map[string]struct {
 					setup  setup
@@ -362,6 +374,20 @@ func TestContract(t *testing.T) {
 				for _, action := range []string{decline, cancel} {
 					endpoint, called := serve(t, setup{})
 					first := s.call(t, endpoint, alice, relayTool, goArgs, nil)
+					res := s.call(t, endpoint, alice, relayTool, goArgs, first.answer(action))
+					require.NoError(t, res.err)
+					require.True(t, res.toolError)
+					require.Equal(t, relayTool+" did not run: the URL mode elicitation a called server requested was answered with "+action+".", res.text)
+					require.Len(t, called.all(), 1)
+				}
+			})
+
+			t.Run("relayed decline and cancel run nothing after the state expired", func(t *testing.T) {
+				for _, action := range []string{decline, cancel} {
+					sealer := &fakeSealer{}
+					endpoint, called := serve(t, setup{sealer: sealer})
+					first := s.call(t, endpoint, alice, relayTool, goArgs, nil)
+					sealer.lapse()
 					res := s.call(t, endpoint, alice, relayTool, goArgs, first.answer(action))
 					require.NoError(t, res.err)
 					require.True(t, res.toolError)

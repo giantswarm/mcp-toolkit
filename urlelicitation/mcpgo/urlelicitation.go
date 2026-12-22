@@ -75,6 +75,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -160,7 +162,8 @@ type Result struct {
 	// Action is accept, decline or cancel. Accept means the person agreed to
 	// open the URL, not that the flow behind it completed.
 	Action mcp.ElicitationResponseAction
-	// State is what Elicit was given.
+	// State is what Elicit was given, nil in a decline or cancel whose state
+	// lapsed.
 	State []byte
 }
 
@@ -168,8 +171,10 @@ type Result struct {
 // when the call is to be handled as a first call: no requestState (a first
 // call, or a retry on an earlier revision), lapsed state (see
 // [urlelicitation.Sealer]), or no input response under the key, which the
-// specification answers by eliciting again. A returned error is meant to be
-// returned by the tool handler as is; it is an invalid params error.
+// specification answers by eliciting again. A decline or cancel is returned
+// although its state lapsed: it can only stop the call. A returned error is
+// meant to be returned by the tool handler as is; it is an invalid params
+// error.
 func (e *Elicitor[U]) Result(ctx context.Context, req mcp.CallToolRequest, who U) (*Result, error) {
 	res, err := e.result(req, who)
 	return res, protocolError(err)
@@ -184,8 +189,11 @@ func (e *Elicitor[U]) result(req mcp.CallToolRequest, who U) (*Result, error) {
 		return nil, err
 	}
 	opened, err := e.core.Open(who, request, req.Params.RequestState)
-	if err != nil || opened == nil {
+	if err != nil {
 		return nil, err
+	}
+	if opened == nil {
+		return refusal(req), nil
 	}
 	response, ok := req.Params.InputResponses[opened.Key]
 	if !ok {
@@ -199,6 +207,21 @@ func (e *Elicitor[U]) result(req mcp.CallToolRequest, who U) (*Result, error) {
 		return nil, err
 	}
 	return &Result{Key: opened.Key, Action: action, State: opened.State}, nil
+}
+
+// refusal is the decline or cancel a retry with lapsed state answers, nil
+// when it answers neither.
+func refusal(req mcp.CallToolRequest) *Result {
+	for _, key := range slices.Sorted(maps.Keys(req.Params.InputResponses)) {
+		response := req.Params.InputResponses[key]
+		if response.DecodeFor(mcp.MethodElicitationCreate) != nil || response.Elicitation == nil {
+			continue
+		}
+		if action := response.Elicitation.Action; core.Refuses(string(action)) {
+			return &Result{Key: key, Action: action}
+		}
+	}
+	return nil
 }
 
 // SupportsURL reports whether the caller declared URL mode elicitation: in

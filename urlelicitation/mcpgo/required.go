@@ -27,7 +27,7 @@ import (
 //     returned as is; decline or cancel does not run the tool and answers a
 //     tool error; accept runs the tool with the answer in its context
 //     ([ElicitationResultFromContext]). Other input keys pass through.
-//     A retry whose state lapsed runs as a first call.
+//     An accept whose state lapsed runs as a first call.
 //   - When the tool returns an error that urlForError accepts, the caller gets
 //     [Elicitor.Elicit]'s answer in its place: an InputRequiredResult from
 //     2026-07-28, URLElicitationRequiredError (-32042) at 2025-11-25 with
