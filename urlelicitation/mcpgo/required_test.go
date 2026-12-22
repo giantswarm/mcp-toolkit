@@ -79,7 +79,8 @@ func TestURLElicitationRequiredNotAcceptedRunsNothing(t *testing.T) {
 	for _, action := range []mcp.ElicitationResponseAction{mcp.ElicitationResponseActionDecline, mcp.ElicitationResponseActionCancel} {
 		t.Run(string(action), func(t *testing.T) {
 			ran := false
-			handle := requiredMiddleware(t, elicitor(t, &fakeSealer{}))(func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			sealer := &fakeSealer{}
+			handle := requiredMiddleware(t, elicitor(t, sealer))(func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				ran = true
 				return nil, errConnect
 			})
@@ -89,11 +90,14 @@ func TestURLElicitationRequiredNotAcceptedRunsNothing(t *testing.T) {
 			require.NoError(t, err)
 			ran = false
 
-			res, err := handle(ctx, retry(req, first, signIn.Key, action))
-			require.NoError(t, err)
-			require.True(t, res.IsError)
-			require.Contains(t, textOf(res), "Do not retry unless the person asks to")
-			require.False(t, ran)
+			for _, lapsed := range []bool{false, true} {
+				sealer.lapsed = lapsed
+				res, err := handle(ctx, retry(req, first, signIn.Key, action))
+				require.NoError(t, err)
+				require.True(t, res.IsError)
+				require.Contains(t, textOf(res), "Do not retry unless the person asks to")
+				require.False(t, ran, "lapsed: %v", lapsed)
+			}
 		})
 	}
 }

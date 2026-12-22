@@ -117,12 +117,12 @@ func Serve[U, R any](ctx context.Context, e *Elicitor[U], s Server[R]) (R, error
 	var zero R
 	var retry *Retry
 	if s.Answer != nil && s.Answer.Key == RelayKey {
+		if Refuses(s.Answer.Action) {
+			return s.ToolError(fmt.Sprintf("%s did not run: the URL mode elicitation a called server requested was answered with %s.", s.Tool, s.Answer.Action)), nil
+		}
 		var err error
 		if retry, err = retryOf(s.Answer); err != nil {
 			return zero, err
-		}
-		if retry.Action != ActionAccept {
-			return s.ToolError(fmt.Sprintf("%s did not run: the URL mode elicitation a called server requested was answered with %s.", s.Tool, retry.Action)), nil
 		}
 	}
 	if retry == nil && !s.SupportsURL {

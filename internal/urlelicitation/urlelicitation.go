@@ -148,6 +148,12 @@ func CheckAction(action string) error {
 	}
 }
 
+// Refuses reports whether action is decline or cancel. A refusal can only stop
+// a call, so it counts without the state that authenticates the other answers.
+func Refuses(action string) bool {
+	return action == ActionDecline || action == ActionCancel
+}
+
 // NotAnElicitationResult is the error for an input response under key that
 // is not an elicitation result.
 func NotAnElicitationResult(key string) error {
