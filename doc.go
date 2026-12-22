@@ -31,6 +31,8 @@
 //     [github.com/giantswarm/mcp-toolkit/httpx]: liveness and readiness
 //     handlers, graceful shutdown, problem details and origin protection
 //     around net/http
+//   - [github.com/giantswarm/mcp-toolkit/problem]: the problem types servers
+//     share, one code and status per failure
 //
 // The nested modules github.com/giantswarm/mcp-toolkit/telemetry (logging,
 // metrics and tracing initialised from the standard OTEL_* environment
