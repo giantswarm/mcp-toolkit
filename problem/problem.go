@@ -1,6 +1,7 @@
-// Package problem defines the RFC 9457 problem types that servers share, so
-// the same failure has the same code, status and title on each of them.
-// docs/problems.md documents every type.
+// Package problem defines the RFC 9457 problems that servers share, so the
+// same failure has the same code and status on each of them. A failure its
+// HTTP status describes has the type "about:blank"; the others have a type
+// of their own. docs/problems.md documents them all.
 //
 // A server maps its own errors to a [Type], declares a Type of its own for a
 // failure only it has, and answers MCP tool errors with the same Code. With
@@ -18,7 +19,8 @@ import (
 // Type is a problem's stable identity. Its fields are those of
 // openapi.ProblemType, in the same order, which keeps the two convertible.
 type Type struct {
-	// URI identifies the type and resolves to its documentation.
+	// URI identifies the type and resolves to its documentation, or is
+	// "about:blank" when the status says it all (RFC 9457 Section 4.2.1).
 	URI string
 	// Title is the same for every occurrence (RFC 9457 Section 3.1.3).
 	Title string
@@ -42,36 +44,46 @@ func (t Type) New(detail string) httpx.Problem {
 
 const docs = "https://github.com/giantswarm/mcp-toolkit/blob/main/docs/problems.md#"
 
+// Problems their HTTP status does not describe.
 var (
-	// InvalidRequest is a request the caller must correct.
-	InvalidRequest = Type{docs + "invalid_request", "Invalid request", http.StatusBadRequest, "invalid_request"}
-	// InvalidToken is the caller's own access token being rejected (RFC 6750
-	// Section 3.1). The response needs a WWW-Authenticate challenge (RFC 9110
-	// Section 15.5.2), which mcp-oauth's ValidateToken adds. A credential of
-	// the server or of a third party being rejected is not an InvalidToken: a
-	// new access token does not fix it.
-	InvalidToken = Type{docs + "invalid_token", "Invalid access token", http.StatusUnauthorized, "invalid_token"}
-	// Forbidden is a caller whose permissions do not allow the request.
-	Forbidden = Type{docs + "forbidden", "Forbidden", http.StatusForbidden, "forbidden"}
 	// GrantRequired is a request that needs the person's grant of a provider
 	// App, named in the member "apps".
 	GrantRequired = Type{docs + "grant_required", "Provider App grant required", http.StatusForbidden, "grant_required"}
 	// AuthRequired is a request that needs the person to sign in to another
 	// server first.
 	AuthRequired = Type{docs + "auth_required", "Sign-in to another server required", http.StatusForbidden, "auth_required"}
-	// NotFound is an object that does not exist or that the caller may not
-	// know about.
-	NotFound = Type{docs + "not_found", "Not found", http.StatusNotFound, "not_found"}
-	// Conflict is a request the current state does not allow.
-	Conflict = Type{docs + "conflict", "Conflict", http.StatusConflict, "conflict"}
 	// GitOpsOwned is a live write to an object that is applied from Git.
 	GitOpsOwned = Type{docs + "gitops_owned", "Applied from Git", http.StatusConflict, "gitops_owned"}
-	// RequestTooLarge is a request body over the server's limit.
-	RequestTooLarge = Type{docs + "request_too_large", "Request too large", http.StatusRequestEntityTooLarge, "request_too_large"}
-	// Unsupported is an operation this installation does not offer.
-	Unsupported = Type{docs + "unsupported", "Unsupported", http.StatusNotImplemented, "unsupported"}
-	// BackendError is a failure of a service behind the server.
-	BackendError = Type{docs + "backend_error", "Backend error", http.StatusBadGateway, "backend_error"}
-	// Unavailable is a temporary failure: the same request can succeed later.
-	Unavailable = Type{docs + "unavailable", "Unavailable", http.StatusServiceUnavailable, "unavailable"}
 )
+
+// Problems their HTTP status describes. The code is for MCP tool errors,
+// which have no status.
+var (
+	// InvalidRequest is a request the caller must correct.
+	InvalidRequest = blank(http.StatusBadRequest, "invalid_request")
+	// InvalidToken is the caller's own access token being rejected (RFC 6750
+	// Section 3.1). The response needs a WWW-Authenticate challenge (RFC 9110
+	// Section 15.5.2), which mcp-oauth's ValidateToken adds. A credential of
+	// the server or of a third party being rejected is not an InvalidToken: a
+	// new access token does not fix it.
+	InvalidToken = blank(http.StatusUnauthorized, "invalid_token")
+	// Forbidden is a caller whose permissions do not allow the request.
+	Forbidden = blank(http.StatusForbidden, "forbidden")
+	// NotFound is an object that does not exist or that the caller may not
+	// know about.
+	NotFound = blank(http.StatusNotFound, "not_found")
+	// Conflict is a request the current state does not allow.
+	Conflict = blank(http.StatusConflict, "conflict")
+	// RequestTooLarge is a request body over the server's limit.
+	RequestTooLarge = blank(http.StatusRequestEntityTooLarge, "request_too_large")
+	// Unsupported is an operation this installation does not offer.
+	Unsupported = blank(http.StatusNotImplemented, "unsupported")
+	// BackendError is a failure of a service behind the server.
+	BackendError = blank(http.StatusBadGateway, "backend_error")
+	// Unavailable is a temporary failure: the same request can succeed later.
+	Unavailable = blank(http.StatusServiceUnavailable, "unavailable")
+)
+
+func blank(status int, code string) Type {
+	return Type{"about:blank", http.StatusText(status), status, code}
+}

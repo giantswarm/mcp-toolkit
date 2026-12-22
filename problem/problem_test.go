@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
-	"strings"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,43 +16,48 @@ import (
 )
 
 func TestTypes(t *testing.T) {
+	const docs = "https://github.com/giantswarm/mcp-toolkit/blob/main/docs/problems.md#"
+
 	page, err := os.ReadFile("../docs/problems.md")
 	require.NoError(t, err)
-	documented := map[string]string{}
+	type entry struct{ uri, status string }
+	documented := map[string]entry{}
 	for _, section := range regexp.MustCompile(`(?m)^## ([a-z_]+)\n\n(\d{3})\.`).FindAllStringSubmatch(string(page), -1) {
-		documented[section[1]] = section[2]
+		documented[section[1]] = entry{docs + section[1], section[2]}
+	}
+	for _, row := range regexp.MustCompile("(?m)^\\| (\\d{3}) \\| `([a-z_]+)` \\|").FindAllStringSubmatch(string(page), -1) {
+		documented[row[2]] = entry{"about:blank", row[1]}
 	}
 
-	types := map[string]struct {
-		problemType problem.Type
-		status      string
-	}{
-		"invalid_request":   {problem.InvalidRequest, "400"},
-		"invalid_token":     {problem.InvalidToken, "401"},
-		"forbidden":         {problem.Forbidden, "403"},
-		"grant_required":    {problem.GrantRequired, "403"},
-		"auth_required":     {problem.AuthRequired, "403"},
-		"not_found":         {problem.NotFound, "404"},
-		"conflict":          {problem.Conflict, "409"},
-		"gitops_owned":      {problem.GitOpsOwned, "409"},
-		"request_too_large": {problem.RequestTooLarge, "413"},
-		"unsupported":       {problem.Unsupported, "501"},
-		"backend_error":     {problem.BackendError, "502"},
-		"unavailable":       {problem.Unavailable, "503"},
+	types := map[string]problem.Type{
+		"grant_required":    problem.GrantRequired,
+		"auth_required":     problem.AuthRequired,
+		"gitops_owned":      problem.GitOpsOwned,
+		"invalid_request":   problem.InvalidRequest,
+		"invalid_token":     problem.InvalidToken,
+		"forbidden":         problem.Forbidden,
+		"not_found":         problem.NotFound,
+		"conflict":          problem.Conflict,
+		"request_too_large": problem.RequestTooLarge,
+		"unsupported":       problem.Unsupported,
+		"backend_error":     problem.BackendError,
+		"unavailable":       problem.Unavailable,
 	}
 	require.Len(t, documented, len(types))
-	for code, want := range types {
+	for code, problemType := range types {
 		t.Run(code, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
-			httpx.WriteProblem(recorder, want.problemType.New("what failed"))
+			httpx.WriteProblem(recorder, problemType.New("what failed"))
 
 			var body map[string]any
 			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
-			require.Equal(t, want.status, documented[code])
-			require.Equal(t, want.status, strings.Fields(recorder.Result().Status)[0])
+			require.Equal(t, documented[code], entry{problemType.URI, strconv.Itoa(recorder.Code)})
+			if problemType.URI == "about:blank" {
+				require.Equal(t, http.StatusText(recorder.Code), problemType.Title)
+			}
 			require.Equal(t, map[string]any{
-				"type":   "https://github.com/giantswarm/mcp-toolkit/blob/main/docs/problems.md#" + code,
-				"title":  want.problemType.Title,
+				"type":   problemType.URI,
+				"title":  problemType.Title,
 				"status": float64(recorder.Code),
 				"detail": "what failed",
 				"code":   code,
