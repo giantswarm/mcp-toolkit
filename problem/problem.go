@@ -54,6 +54,9 @@ var (
 	AuthRequired = Type{docs + "auth_required", "Sign-in to another server required", http.StatusForbidden, "auth_required"}
 	// GitOpsOwned is a live write to an object that is applied from Git.
 	GitOpsOwned = Type{docs + "gitops_owned", "Applied from Git", http.StatusConflict, "gitops_owned"}
+	// AlreadyExists is a create of an object whose name is taken. Reading the
+	// object again, as for a Conflict, does not help.
+	AlreadyExists = Type{docs + "already_exists", "Already exists", http.StatusConflict, "already_exists"}
 )
 
 // Problems their HTTP status describes. The code is for MCP tool errors,

@@ -33,6 +33,7 @@ func TestTypes(t *testing.T) {
 		"grant_required":    problem.GrantRequired,
 		"auth_required":     problem.AuthRequired,
 		"gitops_owned":      problem.GitOpsOwned,
+		"already_exists":    problem.AlreadyExists,
 		"invalid_request":   problem.InvalidRequest,
 		"invalid_token":     problem.InvalidToken,
 		"forbidden":         problem.Forbidden,
