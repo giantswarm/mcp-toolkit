@@ -29,6 +29,10 @@ A server documents the types only it has, with a `type` URI of its own.
 
 409. The object is applied from Git, so a live write would be undone. Change it in Git.
 
+## already_exists
+
+409. The request creates an object whose name is taken. Choose another name, or change the existing object.
+
 ## Problems without a type of their own
 
 The HTTP status describes these, so `type` is `about:blank` and `title` is the status text.
