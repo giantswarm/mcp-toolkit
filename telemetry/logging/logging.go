@@ -120,11 +120,10 @@ func WithResourceOptions(opts ...resource.Option) Option {
 // os.Stderr (wrapped with WithTraceContextAttrs so records carry
 // trace_id and span_id) to the ExtraHandlers list.
 //
-// Init returns an error when applied without OTLP logs configured
-// (none of OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
-// OTEL_EXPORTER_OTLP_ENDPOINT, or OTEL_LOGS_EXPORTER set): the
-// non-OTLP primary already writes to os.Stderr, so a second sink
-// would double-emit.
+// It does nothing without OTLP logs configured (none of
+// OTEL_EXPORTER_OTLP_LOGS_ENDPOINT, OTEL_EXPORTER_OTLP_ENDPOINT, or
+// OTEL_LOGS_EXPORTER set): the primary handler already writes to
+// os.Stderr there, or to the writer WithOutput names.
 //
 // Honours WithLevel.
 func WithStderrMirror() Option {

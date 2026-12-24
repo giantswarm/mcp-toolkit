@@ -13,7 +13,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	mcptoolkitotel "github.com/giantswarm/mcp-toolkit/telemetry/internal/otel"
 	"github.com/giantswarm/mcp-toolkit/telemetry/logging"
 )
 
@@ -93,18 +92,19 @@ func TestInit_WithStderrMirror_AttachesTraceIDsInsideSpan(t *testing.T) {
 	require.Equal(t, spanID, rec["span_id"], "WithTraceContextAttrs must propagate span_id to stderr")
 }
 
-func TestInit_WithStderrMirror_NonOTLPMode_Errors(t *testing.T) {
+func TestInit_WithStderrMirror_NonOTLPMode_WritesOnce(t *testing.T) {
 	restoreGlobalLoggerProvider(t)
 	clearOTLPEnv(t)
 
-	logger, shutdown, err := logging.Init(context.Background(),
-		logging.WithStderrMirror(),
-	)
-	require.Error(t, err, "WithStderrMirror must fail loudly when OTLP isn't configured")
-	require.Nil(t, logger)
-	require.Nil(t, shutdown)
-	require.Contains(t, err.Error(), "WithStderrMirror")
-	require.Contains(t, err.Error(), mcptoolkitotel.EnvExporterOTLPLogsEndpoint)
-	require.Contains(t, err.Error(), mcptoolkitotel.EnvExporterOTLPEndpoint)
-	require.Contains(t, err.Error(), mcptoolkitotel.EnvLogsExporter)
+	out := captureStderr(t, func() {
+		logger, shutdown, err := logging.Init(t.Context(),
+			logging.WithFormat(logging.FormatJSON),
+			logging.WithStderrMirror(),
+		)
+		require.NoError(t, err)
+		logger.Info("only once")
+		require.NoError(t, shutdown(t.Context()))
+	})
+
+	require.Equal(t, 1, strings.Count(out, "only once"), out)
 }
