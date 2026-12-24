@@ -23,7 +23,8 @@ func New(options toolpolicy.Options) func(mcp.ToolHandler) mcp.ToolHandler {
 			started := time.Now()
 			outcome := policy.ProtocolError
 			defer func() {
-				if recover() != nil {
+				if recovered := recover(); recovered != nil {
+					configured.LogPanic(ctx, request.Params.Name, recovered)
 					result, err, outcome = nil, policy.ErrInternal, policy.ProtocolError
 				}
 				configured.Record(ctx, request.Params.Name, started, outcome)

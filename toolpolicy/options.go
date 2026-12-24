@@ -21,7 +21,8 @@ type Options struct {
 	// omitted by the standard handlers. A zero slog.Value is logged as null.
 	User func(context.Context) slog.LogValuer
 	// Logger receives tool and outcome records without argument values or errors.
-	// Nil disables audit logging.
+	// Nil disables audit logging. A tool panic is logged with its stack, to
+	// slog.Default when Logger is nil.
 	Logger *slog.Logger
 	// Meter defaults to the global toolkit meter. Identities are never metric labels.
 	Meter metric.Meter
