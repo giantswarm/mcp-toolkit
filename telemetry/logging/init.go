@@ -66,8 +66,8 @@ type Shutdown func(ctx context.Context) error
 //     the OTel SDK.
 //   - WithLoggerName, WithServiceName, WithServiceVersion,
 //     WithResourceOptions apply only to OTLP mode.
-//   - WithStderrMirror requires OTLP mode and returns an error
-//     otherwise.
+//   - WithStderrMirror applies only to OTLP mode: the non-OTLP primary
+//     already writes to stderr.
 //   - WithExtraHandlers applies in both modes.
 //
 // The OTLP path requires neither traces nor metrics to be configured —
@@ -79,14 +79,7 @@ func Init(ctx context.Context, opts ...Option) (*slog.Logger, Shutdown, error) {
 	}
 	otlpMode := mcptoolkitotel.Configured("logs")
 
-	if c.stderrMirror {
-		if !otlpMode {
-			return nil, nil, fmt.Errorf("logging: WithStderrMirror requires OTLP logs to be configured (set one of %s, %s, %s)",
-				mcptoolkitotel.EnvExporterOTLPLogsEndpoint,
-				mcptoolkitotel.EnvExporterOTLPEndpoint,
-				mcptoolkitotel.EnvLogsExporter,
-			)
-		}
+	if c.stderrMirror && otlpMode {
 		c.extraHandlers = append(c.extraHandlers, newStderrMirrorHandler(os.Stderr, c.level))
 	}
 
