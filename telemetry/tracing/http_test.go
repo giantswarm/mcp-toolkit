@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/giantswarm/mcp-toolkit/telemetry/tracing"
@@ -56,4 +57,22 @@ func TestHTTPHandler_SkipsProbesAndScrape(t *testing.T) {
 	}
 
 	require.Empty(t, rec.Ended())
+}
+
+func TestHTTPHandler_KeepsQueryOutOfSpans(t *testing.T) {
+	rec := recordSpans(t)
+	var got string
+	handler := tracing.HTTPHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = r.URL.RawQuery
+	}), "svc")
+
+	serve(handler, "/oauth/callback?code=s3cret&state=xyz", nil)
+
+	require.Equal(t, "code=s3cret&state=xyz", got, "the handler reads the query as sent")
+	spans := rec.Ended()
+	require.Len(t, spans, 1)
+	for _, attr := range spans[0].Attributes() {
+		require.NotContains(t, attr.Value.String(), "s3cret", attr.Key)
+	}
+	require.Contains(t, spans[0].Attributes(), semconv.URLQuery("REDACTED"))
 }
