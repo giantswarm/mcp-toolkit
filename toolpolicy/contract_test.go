@@ -173,8 +173,20 @@ func TestNativePolicyContracts(t *testing.T) {
 							require.NoError(t, result.err)
 							require.False(t, result.toolError)
 						}
+						records := bytes.Split(bytes.TrimSpace(audit.Bytes()), []byte("\n"))
+						if test == casePanic {
+							require.Len(t, records, 2)
+							var panicked map[string]any
+							require.NoError(t, json.Unmarshal(records[0], &panicked))
+							require.Equal(t, "tool_panic", panicked["msg"])
+							require.Equal(t, contractTool, panicked["tool"])
+							require.Equal(t, "string", panicked["type"])
+							require.Contains(t, panicked["stack"], "contract_test.go", "the stack shows where the tool panicked")
+						} else {
+							require.Len(t, records, 1)
+						}
 						var event map[string]any
-						require.NoError(t, json.Unmarshal(audit.Bytes(), &event))
+						require.NoError(t, json.Unmarshal(records[len(records)-1], &event))
 						require.Equal(t, outcome, event["outcome"])
 						user, ok := event["user"].(map[string]any)
 						require.True(t, ok, "the audit record names the user")

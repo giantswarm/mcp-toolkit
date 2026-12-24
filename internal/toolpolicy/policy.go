@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -84,6 +85,18 @@ func (p *Policy) Outcome(parent, call context.Context, handlerError error, toolE
 	default:
 		return Success
 	}
+}
+
+// LogPanic logs a recovered tool panic with its type and stack. The panic
+// value is left out, since it may hold arguments or credentials. Call it in the
+// deferred function that recovered, whose stack still shows the origin.
+func (p *Policy) LogPanic(ctx context.Context, tool string, recovered any) {
+	logger := p.options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger.LogAttrs(ctx, slog.LevelError, "tool_panic",
+		slog.String("tool", tool), slog.String("type", fmt.Sprintf("%T", recovered)), slog.String("stack", string(debug.Stack())))
 }
 
 func (p *Policy) Record(ctx context.Context, tool string, started time.Time, outcome Outcome) {
