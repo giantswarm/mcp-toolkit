@@ -4,8 +4,6 @@ import (
 	"net/http"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
-	"go.opentelemetry.io/otel/trace"
 )
 
 // untracedPaths are the kubelet probes and the scrape endpoint: called every
@@ -24,15 +22,12 @@ var untracedPaths = map[string]bool{
 // The probes and the scrape endpoint are not traced. operation names the
 // handler in the span's attributes, usually the service's name.
 //
-// Every span's url.query is REDACTED: a query can carry a credential, such as
-// the code and state of an OAuth redirection endpoint (RFC 6749 section
-// 4.1.2), that otelhttp does not know to redact. next reads the query as sent.
+// The span's url.query keeps the parameters as sent, except the values of
+// credentials, such as the code and state of an OAuth redirection endpoint
+// (RFC 6749 section 4.1.2), which are REDACTED. next reads the query as sent.
 func HTTPHandler(next http.Handler, operation string, opts ...otelhttp.Option) http.Handler {
-	opts = append([]otelhttp.Option{
-		otelhttp.WithFilter(traced),
-		otelhttp.WithSpanOptions(trace.WithAttributes(semconv.URLQuery("REDACTED"))),
-	}, opts...)
-	return otelhttp.NewHandler(next, operation, opts...)
+	opts = append([]otelhttp.Option{otelhttp.WithFilter(traced)}, opts...)
+	return otelhttp.NewHandler(redactSpanQuery(next), operation, opts...)
 }
 
 func traced(r *http.Request) bool {
