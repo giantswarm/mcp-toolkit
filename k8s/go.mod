@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/giantswarm/agent-platform-operator v0.9.11
-	github.com/giantswarm/organization-operator v1.6.5-0.20261223073414-dbd16091714e
+	github.com/giantswarm/organization-operator v1.6.5-0.20261229072057-51b9779ff4a7
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
