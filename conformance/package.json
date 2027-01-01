@@ -3,6 +3,6 @@
   "private": true,
   "description": "Pins the MCP conformance runner that run.sh uses.",
   "dependencies": {
-    "@modelcontextprotocol/conformance": "0.2.0-alpha.12"
+    "@modelcontextprotocol/conformance": "0.2.0"
   }
 }
