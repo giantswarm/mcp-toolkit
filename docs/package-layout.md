@@ -59,7 +59,7 @@ A moved path keeps working for one minor release: its identifiers forward
 to the new ones and are marked deprecated, so `staticcheck` and
 `golangci-lint` report each use. The next minor release removes it.
 v0.15.0 moved the paths below and v0.16.0 removed the old ones, except
-the last row: v0.20.0 renamed it and v0.21.0 removes the old name.
+the last row: v0.20.0 renamed it and a later release removed the old name.
 
 | Old path | New path |
 |---|---|
@@ -70,7 +70,7 @@ the last row: v0.20.0 renamed it and v0.21.0 removes the old name.
 | `brand`: `Icon`, `WithIcon`, `GiantSwarmIcon`, `WithGiantSwarmIcon` | `brand/mcpgo`, same names. `brand.DataURI` and `brand.GiantSwarmDataURI` stay in `brand`. |
 | `tooldesctest.AssertDoc`, `tooldesctest.AssertServerDoc` | `tooldesctest.AssertDocFile` with the page from `tooldesc/mcpgo.RenderDoc`, `tooldesc/mcpgo.RenderServerDoc` or `tooldesc/gosdk.RenderDoc` |
 | `logging`, `metrics`, `tracing` | `telemetry/logging`, `telemetry/metrics`, `telemetry/tracing` in the `telemetry` module |
-| `urlelicitation`: `Elicitor`, `New`, `Option`, `WithTTL`, `WithExpired`, `Result`, `RequestBinding`, `SupportsURL`; `FromInputRequired`, `Relayed`, `Retry`, `RelayKey` | `urlelicitation/mcpgo` or `urlelicitation/gosdk`: the same names; the relay is `RelayMiddleware` (mcp-go) or `RelayHandler` (go-sdk) with `RelayCall` and `PendingInput`. `urlelicitation.Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse` and `ErrURLInputRequired` stay in `urlelicitation`. |
+| `urlelicitation`: `Elicitor`, `New`, `Option`, `WithTTL`, `WithExpired`, `Result`, `RequestBinding`, `SupportsURL`; `FromInputRequired`, `Relayed`, `Retry`, `RelayKey` | `urlelicitation/mcpgo` or `urlelicitation/gosdk`: the same names; the relay is `RelayMiddleware` (mcp-go) or `RelayHandler` (go-sdk) with `RelayCall` and `PendingInput`. `urlelicitation.Sealer`, `URLParams`, `DefaultTTL`, `ErrInvalidRequestState`, `ErrInvalidResponse` and `ErrURLElicitationRequired` stay in `urlelicitation`. |
 | `middleware/timeout`, `middleware/responsecap` | `toolpolicy/mcpgo` with `toolpolicy.Options`; set `MaxResultBytes: 128 << 10` to keep responsecap's default limit, since zero disables the limit |
 | `urlelicitation.ErrURLInputRequired` | `urlelicitation.ErrURLElicitationRequired`, the specification's name (`URLElicitationRequiredError`) |
 

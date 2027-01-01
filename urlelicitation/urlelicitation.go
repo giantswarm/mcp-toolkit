@@ -56,11 +56,6 @@ var (
 	// carries the message and leaves the URL out, as the fallback of Elicit
 	// does.
 	ErrURLElicitationRequired = errors.New("URL elicitation required")
-
-	// ErrURLInputRequired is ErrURLElicitationRequired.
-	//
-	// Deprecated: Use ErrURLElicitationRequired.
-	ErrURLInputRequired = ErrURLElicitationRequired
 )
 
 // DefaultTTL is how long a caller has to answer.
